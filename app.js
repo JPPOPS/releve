@@ -16,14 +16,18 @@
   const cd = (id) => String(id).replace('-', '.');
   const COLORS = { C1: '#0F8F8F', C2: '#D4116B', C3: '#5E8A12', C4: '#C46F00' };
   const savoirTxt = (l) => OBJ_BY[l[0]].savoirs[l[1] - 1] || OBJ_BY[l[0]].titre;
+  // Niveau réel de l'élève, coché en fin de leçon : il trie les erreurs
+  const LEVELS = ['Non vu', 'Abordé', 'En cours', 'Acquis'];
+  const objOf = (e) => (e && e.liens && e.liens.length ? e.liens[0][0] : null);
 
   // ---------- État ----------
   let S;
-  function fresh() { return { hide: false, sit: true, sitDur: 30, custom: [], lesson: null }; }
+  function fresh() { return { hide: false, sit: true, sitDur: 30, custom: [], lesson: null, voice: true, lv: {} }; }
   try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { S = fresh(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* */ } }
   const L = () => S.lesson;
-  function ensure() { const l = L(); if (!l) return; l.themes = l.themes || {}; l.pl = l.pl || []; if (l.plNote == null) l.plNote = ''; }
+  function ensure() { const l = L(); if (!l) return; l.themes = l.themes || {}; l.pl = l.pl || []; if (l.plNote == null) l.plNote = ''; l.levels = l.levels || {}; l.pending = l.pending || []; l.notes = l.notes || []; }
+  const micMode = () => !!(SR && S.voice !== false);
   const TH_BY = Object.fromEntries(THEMES.map((t) => [t.id, t]));
   const ficheOf = (id) => {
     const k = window.FICHE_DE && FICHE_DE[id]; if (!k) return null;
@@ -110,7 +114,7 @@
   const SYN = {
     angle: ['angle mort', 'angles morts', 'epaule', 'coup d oeil'], retro: ['retro', 'retroviseur', 'retros', 'miroir'],
     cligno: ['clignotant', 'cligno', 'pas de clignotant'], cligno2: ['clignotant tard', 'clignotant trop tard', 'mauvais clignotant', 'clignotant pas annule', 'clignotant non annule', 'clignotant reste'],
-    calage: ['cale', 'calage', 'il a cale', 'elle a cale'], cote: ['en cote', 'recul en cote', 'recule en cote', 'demarrage en cote'],
+    calage: ['cale', 'cales', 'caler', 'calee', 'calage', 'il a cale', 'elle a cale', 'tu as cale'], cote: ['en cote', 'recul en cote', 'recule en cote', 'demarrage en cote'],
     arret: ['arret', 'arrete', 'arret imprecis'], accel: ['accelere', 'acceleration', 'a coup', 'gaz'],
     frein: ['freine', 'freinage', 'frein', 'pile'], rapport: ['rapport', 'sous regime', 'sur regime', 'retrograde', 'retrogradage', 'mauvaise vitesse'],
     levier: ['levier', 'regarde le levier', 'regarde la boite'], volant: ['volant', 'trajectoire', 'louvoie', 'zigzag', 'tenue des mains'],
@@ -170,16 +174,39 @@
     const learned = S.vl[clean] && ERR_BY[S.vl[clean]];
     return { type: okKind ? 'ok' : 'err', ranked, txt: clean, learned };
   }
-  function recordVoice(e, kind, txt) {
+  function recordVoice(e, kind, txt, quiet) {
     const l = L(); const act = isActive(e);
     const k = kind === 'ok' ? 'ok' : (act ? 'err' : 'off');
     const b = bag(k); b[e.id] = (b[e.id] || 0) + 1;
     const entry = { id: e.id, kind: k, voice: true }; const sit = k !== 'ok' ? bestPrecision(e, txt) : null; if (sit) entry.sit = sit;
     l.log.push(entry); save();
     if (navigator.vibrate) navigator.vibrate(k === 'ok' ? [20, 40, 20] : 35);
-    toast(`🎙 ${k === 'ok' ? '✓ ' + e.bien : '+1 ' + e.label}${sit ? ' · ' + sit : ''}${k === 'off' ? ' (non travaillé)' : ''}`);
+    const code = objOf(e) ? ' · ' + cd(objOf(e)) : '';
+    if (!quiet) toast(`🎙 ${k === 'ok' ? '✓ ' + e.bien : '+1 ' + e.label}${sit ? ' · ' + sit : ''}${code}`);
+    if (quiet) return;
     if (location.hash === '#travail') vTravail(); else vLecon(e.id, k === 'ok' ? 'ok' : 'err');
-    if (k === 'err' && !sit && !e.plus) askSituation();
+    if (k === 'err' && !sit && !e.plus && !micMode()) askSituation();
+  }
+  // Mode micro : la phrase peut contenir plusieurs remarques ; ce qui est douteux est gardé « à trier » en fin de leçon
+  function handleVoiceFree(raw) {
+    const l = L(); ensure();
+    const r = parseVoice(raw);
+    if (r.type === 'theme') { const [a, b] = r.ranked; if (a && a.s >= 1.2 && (!b || b.s < a.s * .8)) return recordTheme(a.t, r.kind); l.notes.push(raw); save(); toast('🎙 Gardé en note'); return vLecon(); }
+    if (r.learned) { recordVoice(r.learned, r.type, r.txt); return; }
+    const got = [];
+    const [a, b] = r.ranked;
+    if (a && a.s >= 2 && (!b || a.s - b.s >= 1.2 || b.s >= 2)) {
+      got.push(a.e);
+      // deuxième remarque dans la même phrase (« angle mort et clignotant »)
+      if (b && b.s >= 2 && b.e.id !== a.e.id && objOf(b.e) !== null && / (et|puis|aussi|plus|ni) /.test(' ' + r.txt + ' ') && !(a.e.id === 'vite' || b.e.id === 'vite')) got.push(b.e);
+    }
+    if (got.length) {
+      got.forEach((e, i) => recordVoice(e, r.type, r.txt, i < got.length - 1));
+      if (got.length > 1) toast('🎙 ' + got.map((e) => (r.type === 'ok' ? '✓ ' + e.bien : '+1 ' + e.label)).join(' · '));
+      return;
+    }
+    if (a) { l.pending.push({ raw, type: r.type, txt: r.txt, cands: r.ranked.slice(0, 4).map((x) => x.e.id) }); save(); toast('🎙 À trier en fin de leçon'); if (navigator.vibrate) navigator.vibrate([15, 30, 15]); return vLecon(); }
+    l.notes.push(raw); save(); toast('🎙 Pas reconnu : gardé en note'); vLecon();
   }
   function recordTheme(t, kind) {
     const l = L(); ensure(); const x = (l.themes[t.id] = l.themes[t.id] || {}); x.kind = kind; save();
@@ -188,6 +215,7 @@
   function addNote(raw) { const l = L(); l.notes = l.notes || []; l.notes.push(raw); save(); toast('🎙 Gardé en note : ' + raw); }
   function handleVoice(raw) {
     if (!L() || !raw) return;
+    if (micMode() && location.hash !== '#travail') return handleVoiceFree(raw);
     const r = parseVoice(raw);
     if (r.type === 'theme') {
       const [a, b] = r.ranked;
@@ -230,14 +258,7 @@
   }
   // Bouton micro : appui maintenu pour parler
   let rec = null, heard = '', live = null;
-  function micUI() {
-    let m = document.getElementById('mic');
-    const show = S.voice && SR && L() && ['lecon', 'travail', ''].includes(location.hash.replace('#', ''));
-    if (!show) { if (m) m.remove(); return; }
-    if (m) return;
-    m = document.createElement('button'); m.id = 'mic'; m.setAttribute('aria-label', 'Dicter (appui maintenu)');
-    m.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-    document.body.appendChild(m);
+  function attachMic(m) {
     const start = (ev) => {
       ev.preventDefault(); if (rec) return; heard = '';
       try { rec = new SR(); } catch (x) { toast('Dictée indisponible'); return; }
@@ -252,6 +273,16 @@
     const stop = () => { if (rec) setTimeout(() => { try { rec.stop(); } catch (x) { /* */ } }, 350); };
     m.addEventListener('pointerdown', start); m.addEventListener('pointerup', stop); m.addEventListener('pointercancel', stop); m.addEventListener('pointerleave', stop);
     m.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  function micUI() {
+    let m = document.getElementById('mic');
+    const h = location.hash.replace('#', '');
+    const show = micMode() && L() && (h === 'travail' || (['lecon', ''].includes(h) && !document.getElementById('bigmic')));
+    if (!show) { if (m) m.remove(); return; }
+    if (m) return;
+    m = document.createElement('button'); m.id = 'mic'; m.setAttribute('aria-label', 'Dicter (appui maintenu)');
+    m.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+    document.body.appendChild(m); attachMic(m);
   }
 
   // ---------- Navigation ----------
@@ -308,7 +339,7 @@
         <div class="switch"><label for="hide" style="font-weight:700">Masquer les erreurs non travaillées</label><input type="checkbox" id="hide" ${S.hide ? 'checked' : ''}></div>
         <div class="switch"><label for="sit" style="font-weight:700">Proposer une précision après une erreur</label><input type="checkbox" id="sit" ${S.sit ? 'checked' : ''}></div>
         <div class="switch"><label for="sitd" style="font-weight:700">Temps pour choisir la précision</label><select id="sitd" class="input" style="width:auto;min-height:44px">${[[15, '15 s'], [30, '30 s'], [60, '1 min'], [0, 'Jusqu\'à fermeture']].map(([v, t]) => `<option value="${v}" ${(S.sitDur ?? 30) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-        <div class="switch"><label for="voice" style="font-weight:700">Dictée vocale (essai)<span class="small muted" style="display:block;font-weight:400">${SR ? 'Micro en bas à droite, appui maintenu. La reconnaissance de Chrome peut passer par les serveurs de Google.' : 'Non disponible sur ce navigateur : utilise Chrome.'}</span></label><input type="checkbox" id="voice" ${S.voice ? 'checked' : ''} ${SR ? '' : 'disabled'}></div>
+        <div class="switch"><label for="voice" style="font-weight:700">Mode micro<span class="small muted" style="display:block;font-weight:400">${SR ? 'Gros bouton micro pendant la leçon : appui maintenu, tu parles à l\'élève, l\'appli reconnaît l\'erreur et la compétence. La reconnaissance de Chrome passe par les serveurs de Google.' : 'Non disponible sur ce navigateur : utilise Chrome.'}</span></label><input type="checkbox" id="voice" ${micMode() ? 'checked' : ''} ${SR ? '' : 'disabled'}></div>
         <a class="pill" href="#perso" style="justify-content:space-between;margin-top:6px">Mes erreurs personnalisées (${S.custom.length}) <span aria-hidden="true">›</span></a>
         <a class="pill" href="#fiches" style="justify-content:space-between;margin-top:6px">▶ Fiches explicatives (${Object.keys(FICHES).length}) <span aria-hidden="true">›</span></a>
       </div>
@@ -338,7 +369,7 @@
     $app.querySelector('#hide').addEventListener('change', (e) => { S.hide = e.target.checked; save(); });
     $app.querySelector('#sit').addEventListener('change', (e) => { S.sit = e.target.checked; save(); });
     $app.querySelector('#sitd').addEventListener('change', (e) => { S.sitDur = parseInt(e.target.value, 10); save(); });
-    $app.querySelector('#voice').addEventListener('change', (e) => { S.voice = e.target.checked; save(); toast(S.voice ? 'Dictée activée : micro pendant la leçon' : 'Dictée désactivée'); });
+    $app.querySelector('#voice').addEventListener('change', (e) => { S.voice = e.target.checked; save(); toast(S.voice ? 'Mode micro activé' : 'Mode micro désactivé : boutons seulement'); });
     $app.querySelector('#go').addEventListener('click', () => {
       sync();
       if (cur && cur.log.length && !confirm('Remettre tous les compteurs à zéro ?')) return;
@@ -422,9 +453,16 @@
         <span class="total" aria-label="${total} erreurs, ${totalOk} réussites"><span style="color:var(--orange-d)">✗${total}</span> <span style="color:var(--blue-d)">✓${totalOk}</span></span>
         <a class="btn btn-dark" href="#bilan" style="width:auto;min-height:44px;padding:0 16px;font-size:15px">Bilan</a></div>
       ${tabs('lecon')}
+      ${micMode() ? `<div class="micbox"><button id="bigmic" aria-label="Appuie et parle"><svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Appuie et parle</span></button>
+        <div class="recent">${l.log.slice(-4).reverse().map((x) => `<div class="rc ${x.kind}"><span>${x.kind === 'ok' ? '✓ ' + esc(ERR_BY[x.id].bien) : esc(ERR_BY[x.id].label)}${x.sit ? ' · ' + esc(lc(x.sit)) : ''}</span>${objOf(ERR_BY[x.id]) ? `<i style="background:${COLORS[objOf(ERR_BY[x.id]).split('-')[0]]}">${cd(objOf(ERR_BY[x.id]))}</i>` : ''}</div>`).join('') || '<div class="small muted">Parle normalement à l\'élève en gardant le bouton appuyé : « là, tu as oublié ton angle mort avant de te décaler ».</div>'}
+        ${(l.pending || []).length ? `<div class="small" style="color:var(--orange-d);font-weight:700">${l.pending.length} remarque${l.pending.length > 1 ? 's' : ''} à trier dans le bilan</div>` : ''}</div></div>` : ''}
       <div class="undo"><span>${last ? 'Dernier : ' + esc(lastTxt) : 'Gauche : erreur · Droite : ✓ réussite'}</span><span class="row" style="gap:6px">${last && last.kind === 'err' && !ERR_BY[last.id].plus ? '<button id="sitbtn">Préciser</button>' : ''}<button id="undo" ${last ? '' : 'disabled'}>Annuler</button></span></div>
+      ${micMode() ? `<details ${S.openBtns ? 'open' : ''} id="btns"><summary>Boutons (si le micro ne suffit pas)</summary>` : ''}
       <div class="big">${big.map(tile).join('')}${ALL.filter((e) => e.inter).map(tile).join('')}</div>
-      <details ${S.openOthers ? 'open' : ''} id="others"><summary>Autres erreurs et points positifs</summary><div class="stack" style="gap:12px">${rows}</div></details>`);
+      <details ${S.openOthers ? 'open' : ''} id="others"><summary>Autres erreurs et points positifs</summary><div class="stack" style="gap:12px">${rows}</div></details>
+      ${micMode() ? '</details>' : ''}`);
+    const bm = $app.querySelector('#bigmic'); if (bm) { attachMic(bm); const fm = document.getElementById('mic'); if (fm) fm.remove(); }
+    const bt = $app.querySelector('#btns'); if (bt) bt.addEventListener('toggle', (e) => { S.openBtns = e.target.open; save(); });
     $app.querySelector('#undo').addEventListener('click', undo);
     const sb = $app.querySelector('#sitbtn'); if (sb) sb.addEventListener('click', () => askSituation(true));
     $app.querySelector('#others').addEventListener('toggle', (e) => { S.openOthers = e.target.open; save(); });
@@ -507,6 +545,18 @@
       .sort((a, b) => b.n - a.n || a.e.label.localeCompare(b.e.label))
       .map((r) => ({ ...r, txt: `${r.e.label}${r.sit ? ' — ' + lc(r.sit) : ''} ×${r.n}` }));
   }
+  // compétences touchées pendant la leçon, avec leur niveau (coché, sinon retenu pour cet élève, sinon déduit)
+  function levelOf(o) {
+    const l = L(); if (l.levels[o]) return l.levels[o];
+    const mem = l.initials && S.lv && S.lv[l.initials] && S.lv[l.initials][o]; if (mem) return mem;
+    return (l.worked.includes(o) || l.today.includes(o)) ? 'En cours' : 'Non vu';
+  }
+  function touched() {
+    const l = L(), set = new Set();
+    l.log.forEach((x) => { const o = objOf(ERR_BY[x.id]); if (o) set.add(o); });
+    Object.keys(l.themes).forEach((id) => { const t = TH_BY[id]; if (t && l.themes[id].kind) t.obj.forEach((o) => set.add(o)); });
+    return [...set].filter((o) => OBJ_BY[o]).sort((a, b) => OBJ_BY[a].idx - OBJ_BY[b].idx);
+  }
   function buildBilan() {
     const l = L();
     const ids = new Set(Object.keys(l.counts).concat(Object.keys(l.ok)));
@@ -516,17 +566,16 @@
     const strong = rows.filter((r) => r.ok && r.ok > r.n && !r.e.plus).sort((a, b) => (b.ok - b.n) - (a.ok - a.n));
     const worked = Object.keys(l.themes).map((id) => TH_BY[id]).filter((t) => t && l.themes[t.id].kind); // ordre de saisie = déroulé de la leçon
     const thPlus = THEMES.filter((t) => l.themes[t.id] && l.themes[t.id].plus);
-    const eLines = errLines('err', (e) => !e.plus && !e.elim && !e.inter);
+    const eAll = errLines('err', (e) => !e.plus && !e.elim && !e.inter).concat(errLines('off', (e) => !e.plus && !e.elim && !e.inter));
+    const byLv = (lv) => { const m = new Map(); eAll.filter((r) => levelOf(objOf(r.e)) === lv || (!objOf(r.e) && lv === 'En cours')).forEach((r) => { const k = r.e.id + '|' + (r.sit || ''); const p = m.get(k); if (p) { p.n += r.n; p.txt = p.txt.replace(/×\d+$/, '×' + p.n); } else m.set(k, { ...r }); }); return [...m.values()].sort((x, y) => y.n - x.n); };
+    const cours = byLv('En cours'), rechute = byLv('Acquis'), decouv = byLv('Abordé'), nonvu = byLv('Non vu');
+    const eLines = cours.concat(rechute);
     const iLines = errLines('err', (e) => e.inter);
     const elLines = errLines('err', (e) => e.elim && !e.inter);
-    const later = errLines('off', () => true);
+    const later = nonvu;
     // aide « à cocher dans Suivi Drive »
-    const ck = {};
-    const mark = (o, tag) => { (ck[o] = ck[o] || new Set()).add(tag); };
-    worked.forEach((t) => t.obj.forEach((o) => mark(o, ['Vu', 'Abordé'].includes(l.themes[t.id].kind) ? 'abordé' : 'travaillé')));
-    rows.forEach((r) => { if (r.e.liens.length && !r.e.plus && r.n > r.ok) mark(r.e.liens[0][0], 'à revoir'); });
-    const check = Object.entries(ck).sort((a, b) => OBJ_BY[a[0]].idx - OBJ_BY[b[0]].idx);
-    return { l, errs, plus, strong, worked, thPlus, eLines, iLines, elLines, later, check };
+    const check = touched().map((o) => [o, new Set([levelOf(o).toLowerCase()])]);
+    return { l, errs, plus, strong, worked, thPlus, eLines, iLines, elLines, later, check, cours, rechute, decouv, nonvu };
   }
   function positives(b) {
     return b.thPlus.map((t) => `${lc(t.label)} ${'+'.repeat(b.l.themes[t.id].plus)}`)
@@ -540,9 +589,12 @@
   function textPro() {
     const b = buildBilan(), l = b.l, out = [];
     b.worked.forEach((t) => out.push(`${l.themes[t.id].kind} ${themeText(t, l.themes[t.id])}`));
-    const errBlock = b.eLines.map((r) => r.txt).concat(b.elLines.map((r) => r.txt + ' (éliminatoire à l\'examen)')).concat(b.iLines.map((r) => r.txt));
-    if (errBlock.length) { if (out.length) out.push(''); out.push(...errBlock); }
-    if (b.later.length) out.push('', 'Repéré, pas encore travaillé : ' + b.later.map((r) => lc(r.txt)).join(', '));
+    const sec = (title, arr) => { if (arr.length) { if (out.length) out.push(''); out.push(title, ...arr.map((r) => r.txt)); } };
+    sec('À travailler :', b.cours);
+    sec('Rechutes (compétences acquises) :', b.rechute);
+    sec('Interventions et éliminatoires :', b.elLines.map((r) => ({ txt: r.txt + ' (éliminatoire à l\'examen)' })).concat(b.iLines));
+    if (b.decouv.length) out.push('', 'En découverte (normal à ce stade) : ' + b.decouv.map((r) => lc(r.txt)).join(', '));
+    if (b.later.length) out.push('', 'Repéré, pas encore vu : ' + b.later.map((r) => lc(r.txt)).join(', '));
     const pos = positives(b);
     if (pos.length) out.push('', 'Points positifs : ' + pos.join(', '));
     if ((l.notes || []).length) out.push('', 'Notes : ' + l.notes.join(' ; '));
@@ -574,7 +626,7 @@
   }
   function vBilan() {
     const b = buildBilan(), l = b.l;
-    keepScroll = !!$app.querySelector('#pl-box');
+    keepScroll = keepScroll || !!$app.querySelector('#pl-box');
     const plChips = THEME_GROUPS.map((g, i) => `<div class="sect" style="margin:8px 0 2px">${esc(g)}</div><div class="plchips">${THEMES.filter((t) => t.g === i).map((t) => `<button data-pl="${t.id}" aria-pressed="${l.pl.includes(t.id)}">${esc(uc(t.label))}</button>`).join('')}</div>`).join('');
     const lines = (arr) => arr.map((r) => `<div class="res"><div class="h"><span>${esc(r.e.label)}${r.sit ? ' — ' + esc(lc(r.sit)) : ''}</span><span class="row" style="gap:8px">${playBtn(r.e.id)}<b>×${r.n}</b></span></div>${r.e.liens.length ? `<div class="s">${esc(detail(r.e))}</div>` : ''}</div>`).join('');
     const pos = positives(b);
@@ -582,14 +634,18 @@
       <div class="row">${back('#lecon')}<div><h1 style="font-size:24px;font-weight:800">Bilan de leçon</h1><div class="small muted">${l.initials ? esc(l.initials) + ' · ' : ''}${l.worked.length} objectifs travaillés</div></div></div>
       ${b.worked.length ? `<div class="card"><h2>Travaillé</h2>${b.worked.map((t) => `<div class="res"><div class="h"><span>${esc(l.themes[t.id].kind)} ${esc(themeText(t, l.themes[t.id]))}</span></div></div>`).join('')}</div>` : `<a class="card" href="#travail" style="text-decoration:none;color:inherit">Rien de noté dans « Travaillé ». <b style="color:var(--blue-d)">Ajouter</b></a>`}
       ${pos.length ? `<div class="card" style="border:2px solid var(--blue)"><h2 style="color:var(--blue-d)">Points positifs</h2><div>${pos.map(esc).join(' · ')}</div></div>` : ''}
-      ${b.eLines.length ? `<div class="card"><h2>Erreurs</h2>${lines(b.eLines)}</div>` : ''}
+      ${(l.pending || []).length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">À trier (${l.pending.length})</h2><div class="small muted">Remarques dictées que l'appli n'a pas su classer. Touche la bonne erreur, ou garde-la en note.</div>${l.pending.map((p, i) => `<div class="res"><div class="h"><span>« ${esc(p.raw)} »</span></div><div class="pcands">${p.cands.filter((id) => ERR_BY[id]).map((id) => `<button data-pend="${i}|${id}">${esc(p.type === 'ok' ? ERR_BY[id].bien || ERR_BY[id].label : ERR_BY[id].label)}${objOf(ERR_BY[id]) ? ' · ' + cd(objOf(ERR_BY[id])) : ''}</button>`).join('')}<button data-pnote="${i}">Garder en note</button></div></div>`).join('')}</div>` : ''}
+      ${touched().length ? `<div class="card" id="lv-box"><h2>Niveau réel de l'élève</h2><div class="small muted">Coche le niveau pour chaque compétence touchée : les erreurs se trient toutes seules.${l.initials ? ' Retenu pour ' + esc(l.initials) + ' à la prochaine leçon.' : ''}</div>${touched().map((o) => `<div class="lvrow"><div class="lvlab"><i style="background:${COLORS[o.split('-')[0]]}">${cd(o)}</i> ${esc(OBJ_BY[o].titre)}</div><div class="lvseg">${LEVELS.map((v) => `<button data-lv="${o}|${v}" aria-pressed="${levelOf(o) === v}">${v}</button>`).join('')}</div></div>`).join('')}</div>` : ''}
+      ${b.cours.length ? `<div class="card"><h2>À travailler</h2><div class="small muted">Erreurs sur des compétences en cours : priorité pour la suite.</div>${lines(b.cours)}</div>` : ''}
+      ${b.rechute.length ? `<div class="card" style="border:2px solid #C46F00"><h2 style="color:#8A4E00">Rechutes</h2><div class="small muted">Erreurs sur des compétences acquises : à surveiller.</div>${lines(b.rechute)}</div>` : ''}
+      ${b.decouv.length ? `<div class="card" style="opacity:.9"><h2>En découverte</h2><div class="small muted">Compétences juste abordées : normal de se tromper.</div>${lines(b.decouv)}</div>` : ''}
       ${b.elLines.length || b.iLines.length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">Interventions et éliminatoires</h2>${lines(b.elLines.concat(b.iLines))}</div>` : ''}
-      ${b.later.length ? `<div class="card" style="opacity:.85"><h2>Repéré, pas encore travaillé</h2>${lines(b.later)}</div>` : ''}
+      ${b.later.length ? `<div class="card" style="opacity:.85"><h2>Pas encore vu</h2><div class="small muted">Ne compte pas contre l'élève.</div>${lines(b.later)}</div>` : ''}
       ${(l.notes || []).length ? `<div class="card"><h2>Notes dictées</h2><div class="small muted">Non reconnues : à reclasser ou à garder telles quelles. Elles sont copiées pour Suivi Drive.</div>${l.notes.map((n, i) => `<div class="res"><div class="h"><span>${esc(n)}</span><button class="icon-btn" data-dn="${i}" aria-label="Supprimer la note" style="width:36px;height:36px">✕</button></div></div>`).join('')}</div>` : ''}
       <div class="card stack" id="pl-box"><h2>Prochaine leçon</h2>
         <details ${l.pl.length ? 'open' : ''}><summary>Choisir des thèmes${l.pl.length ? ' (' + l.pl.length + ')' : ''}</summary>${plChips}</details>
         <label for="pln" class="small muted">Note libre</label><textarea id="pln" class="input" rows="2" style="padding:10px 14px;min-height:64px">${esc(l.plNote)}</textarea></div>
-      ${b.check.length ? `<div class="card"><h2>À cocher dans Suivi Drive</h2><div class="small muted">Aide uniquement : n'apparaît pas dans le texte copié.</div>${b.check.map(([o, tags]) => `<div class="res"><div class="h"><span>${cd(o)} ${esc(OBJ_BY[o].titre)}</span></div><div class="s"><b>${[...tags].join(', ')}</b></div></div>`).join('')}</div>` : ''}
+      ${b.check.length ? `<div class="card"><h2>À cocher dans Suivi Drive</h2><div class="small muted">Reprend le niveau réel coché plus haut. N'apparaît pas dans le texte copié.</div>${b.check.map(([o, tags]) => `<div class="res"><div class="h"><span>${cd(o)} ${esc(OBJ_BY[o].titre)}</span></div><div class="s"><b>${[...tags].join(', ')}</b></div></div>`).join('')}</div>` : ''}
       <div class="spacer stack">
         <button class="btn btn-primary" id="cpro">Copier pour Suivi Drive</button>
         <button class="btn btn-light" id="celv">Copier le message pour l'élève</button>
@@ -597,6 +653,17 @@
       </div>`);
     $app.querySelectorAll('[data-pl]').forEach((x) => x.addEventListener('click', () => { const id = x.dataset.pl; l.pl = l.pl.includes(id) ? l.pl.filter((y) => y !== id) : l.pl.concat(id); save(); vBilan(); }));
     $app.querySelector('#pln').addEventListener('input', (e) => { l.plNote = e.target.value; save(); });
+    $app.querySelectorAll('[data-lv]').forEach((x) => x.addEventListener('click', () => {
+      const [o, v] = x.dataset.lv.split('|'); l.levels[o] = v;
+      if (l.initials) { S.lv = S.lv || {}; (S.lv[l.initials] = S.lv[l.initials] || {})[o] = v; }
+      save(); keepScroll = true; vBilan();
+    }));
+    $app.querySelectorAll('[data-pend]').forEach((x) => x.addEventListener('click', () => {
+      const [i, id] = x.dataset.pend.split('|'); const p = l.pending[+i]; if (!p) return;
+      l.pending.splice(+i, 1); if (p.txt && p.txt.split(' ').length <= 8) { S.vl = S.vl || {}; S.vl[p.txt] = id; }
+      recordVoice(ERR_BY[id], p.type, p.txt, true); save(); keepScroll = true; vBilan();
+    }));
+    $app.querySelectorAll('[data-pnote]').forEach((x) => x.addEventListener('click', () => { const p = l.pending.splice(+x.dataset.pnote, 1)[0]; if (p) l.notes.push(p.raw); save(); keepScroll = true; vBilan(); }));
     $app.querySelectorAll('[data-dn]').forEach((x) => x.addEventListener('click', () => { l.notes.splice(+x.dataset.dn, 1); save(); vBilan(); }));
     $app.querySelector('#cpro').addEventListener('click', () => copy(textPro(), 'Bilan copié'));
     $app.querySelector('#celv').addEventListener('click', () => copy(textEleve(), 'Message élève copié'));

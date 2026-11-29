@@ -292,3 +292,21 @@ body:has(#mic) main{padding-bottom:110px}
 .vcands{display:grid;grid-template-columns:1fr;gap:6px;max-height:46vh;overflow:auto}
 .vcands button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--line2);background:var(--card);font-weight:700;font-size:15px;text-align:left;cursor:pointer;color:var(--ink)}
 .vcands i{font-style:normal;color:#fff;border-radius:8px;padding:3px 7px;font-size:12px;flex-shrink:0}
+/* Mode micro */
+.micbox{display:flex;flex-direction:column;align-items:center;gap:12px;padding:6px 0 4px}
+#bigmic{width:150px;height:150px;border-radius:75px;border:0;background:var(--ink);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:14px;box-shadow:0 8px 22px rgba(0,0,0,.28);touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer;transition:transform .12s}
+#bigmic.on{background:#E5484D;transform:scale(1.08);box-shadow:0 0 0 14px rgba(229,72,77,.22)}
+.recent{width:100%;display:flex;flex-direction:column;gap:6px}
+.rc{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line2);font-weight:700;font-size:14px}
+.rc.ok{border-color:#2E9E6A}
+.rc.off{opacity:.75}
+.rc i,.lvlab i{font-style:normal;color:#fff;border-radius:8px;padding:3px 7px;font-size:12px;flex-shrink:0}
+#btns>summary{font-weight:700;padding:10px 0;cursor:pointer}
+.lvrow{padding:10px 0;border-top:1px solid var(--line2)}
+.lvrow:first-of-type{border-top:0}
+.lvlab{font-weight:700;font-size:14px;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+.lvseg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.lvseg button{min-height:44px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font-weight:700;font-size:13px;padding:0 2px;cursor:pointer}
+.lvseg button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pcands{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pcands button{min-height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer}
