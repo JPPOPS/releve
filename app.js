@@ -26,7 +26,8 @@
   try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { S = fresh(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* */ } }
   const L = () => S.lesson;
-  function ensure() { const l = L(); if (!l) return; l.themes = l.themes || {}; l.pl = l.pl || []; if (l.plNote == null) l.plNote = ''; l.levels = l.levels || {}; l.pending = l.pending || []; l.notes = l.notes || []; }
+  function ensure() { const l = L(); if (!l) return; l.themes = l.themes || {}; l.pl = l.pl || []; if (l.plNote == null) l.plNote = ''; l.levels = l.levels || {}; l.pending = l.pending || []; l.notes = l.notes || []; l.explained = l.explained || {}; l.feed = l.feed || []; l.added = l.added || []; }
+  const newAuto = () => ({ auto: true, initials: '', worked: [], today: [], counts: {}, ok: {}, off: {}, log: [], start: Date.now() });
   const micMode = () => !!(SR && S.voice !== false);
   const TH_BY = Object.fromEntries(THEMES.map((t) => [t.id, t]));
   const ficheOf = (id) => {
@@ -45,7 +46,7 @@
 
   function isActive(e) {
     const l = L();
-    if (e.toujours || !e.liens.length) return true;
+    if (l.auto || e.toujours || !e.liens.length) return true;
     return e.liens.some((x) => l.worked.includes(x[0]) || l.today.includes(x[0]));
   }
   function bigList() {
@@ -97,7 +98,12 @@
     if (kind === 'err' && !e.plus) askSituation(); else hideSit();
   }
   function undo() {
-    const l = L(), last = l.log.pop(); if (!last) return;
+    const l = L();
+    if (l.feed && l.feed.length) {
+      const f = l.feed.pop();
+      if (f.kind === 'exp') { f.o.forEach((o) => { l.explained[o] = Math.max(0, (l.explained[o] || 1) - 1); if (!l.explained[o]) delete l.explained[o]; }); save(); toast('Annulé : ' + f.txt); return vLecon(); }
+    }
+    const last = l.log.pop(); if (!last) return;
     const b = bag(last.kind); b[last.id] = Math.max(0, (b[last.id] || 0) - 1); if (!b[last.id]) delete b[last.id];
     save(); hideSit(); if (navigator.vibrate) navigator.vibrate(15); toast(`Annulé : ${last.kind === 'ok' ? ERR_BY[last.id].bien : ERR_BY[last.id].label}`); vLecon();
   }
@@ -114,7 +120,7 @@
   const SYN = {
     angle: ['angle mort', 'angles morts', 'epaule', 'coup d oeil'], retro: ['retro', 'retroviseur', 'retros', 'miroir'],
     cligno: ['clignotant', 'cligno', 'pas de clignotant'], cligno2: ['clignotant tard', 'clignotant trop tard', 'mauvais clignotant', 'clignotant pas annule', 'clignotant non annule', 'clignotant reste'],
-    calage: ['cale', 'cales', 'caler', 'calee', 'calage', 'il a cale', 'elle a cale', 'tu as cale'], cote: ['en cote', 'recul en cote', 'recule en cote', 'demarrage en cote'],
+    calage: ['demarrage', 'bon demarrage', 'cale', 'cales', 'caler', 'calee', 'calage', 'il a cale', 'elle a cale', 'tu as cale'], cote: ['en cote', 'recul en cote', 'recule en cote', 'demarrage en cote'],
     arret: ['arret', 'arrete', 'arret imprecis'], accel: ['accelere', 'acceleration', 'a coup', 'gaz'],
     frein: ['freine', 'freinage', 'frein', 'pile'], rapport: ['rapport', 'sous regime', 'sur regime', 'retrograde', 'retrogradage', 'mauvaise vitesse'],
     levier: ['levier', 'regarde le levier', 'regarde la boite'], volant: ['volant', 'trajectoire', 'louvoie', 'zigzag', 'tenue des mains'],
@@ -179,13 +185,33 @@
     const k = kind === 'ok' ? 'ok' : (act ? 'err' : 'off');
     const b = bag(k); b[e.id] = (b[e.id] || 0) + 1;
     const entry = { id: e.id, kind: k, voice: true }; const sit = k !== 'ok' ? bestPrecision(e, txt) : null; if (sit) entry.sit = sit;
-    l.log.push(entry); save();
+    l.log.push(entry); if (l.feed) feed({ kind: k, id: e.id, sit }); save();
     if (navigator.vibrate) navigator.vibrate(k === 'ok' ? [20, 40, 20] : 35);
     const code = objOf(e) ? ' · ' + cd(objOf(e)) : '';
     if (!quiet) toast(`🎙 ${k === 'ok' ? '✓ ' + e.bien : '+1 ' + e.label}${sit ? ' · ' + sit : ''}${code}`);
     if (quiet) return;
     if (location.hash === '#travail') vTravail(); else vLecon(e.id, k === 'ok' ? 'ok' : 'err');
     if (k === 'err' && !sit && !e.plus && !micMode()) askSituation();
+  }
+  // Mots qui signalent une erreur (« tu as oublié… », « trop vite », « attention »). Sans eux, une phrase longue est une explication.
+  const ERR_MARK = ['oublie', 'oublies', 'oublier', 'oubli', 'trop', 'attention', 'pas', 'encore', 'mauvais', 'mauvaise', 'mal', 'tard', 'non', 'rate', 'manque', 'manques', 'faute', 'erreur', 'toujours pas', 'jamais', 'cale', 'cales', 'stop', 'stoppe', 'aie', 'ouh', 'hop', 'danger'];
+  const TH_SYN = { t_vif: ['vif', 'verifier informer faire', 'verification', 'angle mort', 'angles morts', 'retroviseur', 'retro'], t_pp: ['patinage', 'point de patinage'], t_install: ['installation', 'siege', 'reglage', 'reglages', 'ceinture'], t_chaine: ['embrayage', 'chaine cinematique'], t_volant: ['volant', 'tenue du volant', 'mains'], t_regard: ['regarder loin', 'regarde loin', 'regarder plus loin', 'regarde plus loin', 'plus loin', 'loin devant', 'regard', 'loin et large'], t_traj: ['trajectoire', 'trajectoires'], t_bvstat: ['boite de vitesse', 'boite de vitesses', 'vitesses'], t_retro: ['retrograder', 'retrogradage', 'retrograde'], t_freinmoteur: ['frein moteur'], t_dosage: ['freinage', 'freiner', 'accelerer', 'acceleration', 'doser'], t_lente: ['allure lente', 'au pas'], t_arret: ['arret', 's arreter'], t_tournerd: ['tourner a droite', 'a droite'], t_tournerg: ['tourner a gauche', 'a gauche'], t_priod: ['priorite a droite'], t_stop: ['stop', 'cedez le passage'], t_girs: ['giratoire', 'rond point'], t_placement: ['placement', 'position sur la route', 'milieu de la voie'], t_allure: ['vitesse adaptee', 'adapter la vitesse', 'allure'], t_mald: ['marche arriere'], t_dt: ['demi tour'], t_creneau: ['creneau'], t_bataille: ['bataille'], t_epi: ['epi'], t_vi: ['insertion', 'voie d insertion'], t_chgvoie: ['changement de voie', 'changer de voie', 'se decaler'], t_depass: ['depasser', 'depassement'], t_dist: ['distance de securite', 'distances de securite'], t_vuln: ['pieton', 'pietons', 'cycliste', 'velo'], t_formels: ['panneau', 'panneaux', 'feu rouge', 'marquage'], t_virages: ['virage', 'virages'], t_eco: ['eco conduite', 'ecoconduite'] };
+  function matchThemes(txt) {
+    const tk = toks(txt);
+    return THEMES.filter((t) => t.obj.length).map((t) => ({ t, s: scoreItem(txt, tk, [t.label].concat(TH_SYN[t.id] || []), t.label).s })).filter((x) => x.s >= 1.5).sort((a, b) => b.s - a.s);
+  }
+  const hasMark = (txt) => ERR_MARK.some((w) => hasPhrase(txt, w));
+  function feed(item) { const l = L(); l.feed.push(item); if (l.feed.length > 30) l.feed.shift(); }
+  function recordExplain(raw, txt, ranked) {
+    const l = L(); ensure();
+    const th = matchThemes(txt).slice(0, 2), objs = new Set();
+    th.forEach((x) => { x.t.obj.forEach((o) => objs.add(o)); if (!l.themes[x.t.id] || !l.themes[x.t.id].kind) l.themes[x.t.id] = Object.assign(l.themes[x.t.id] || {}, { kind: 'Abordé' }); });
+    if (!objs.size && ranked[0] && ranked[0].s >= 2 && objOf(ranked[0].e)) objs.add(objOf(ranked[0].e));
+    if (!objs.size) return false;
+    objs.forEach((o) => { l.explained[o] = (l.explained[o] || 0) + 1; });
+    const lab = th.length ? th.map((x) => lc(x.t.label.replace(/ \(.*\)/, ''))).join(', ') : OBJ_BY[[...objs][0]].titre;
+    feed({ kind: 'exp', txt: lab, o: [...objs] });
+    save(); toast('📘 Expliqué : ' + lab + ' · ' + [...objs].map(cd).join(' ')); vLecon(); return true;
   }
   // Mode micro : la phrase peut contenir plusieurs remarques ; ce qui est douteux est gardé « à trier » en fin de leçon
   function handleVoiceFree(raw) {
@@ -195,6 +221,8 @@
     if (r.learned) { recordVoice(r.learned, r.type, r.txt); return; }
     const got = [];
     const [a, b] = r.ranked;
+    // pas de mot d'erreur et une vraie phrase : c'est une explication (théorie, consigne, conseil)
+    if (r.type !== 'ok' && !hasMark(r.txt) && r.txt.split(' ').length > 4) { if (recordExplain(raw, r.txt, r.ranked)) return; }
     if (a && a.s >= 2 && (!b || a.s - b.s >= 1.2 || b.s >= 2)) {
       got.push(a.e);
       // deuxième remarque dans la même phrase (« angle mort et clignotant »)
@@ -205,6 +233,7 @@
       if (got.length > 1) toast('🎙 ' + got.map((e) => (r.type === 'ok' ? '✓ ' + e.bien : '+1 ' + e.label)).join(' · '));
       return;
     }
+    if (r.type !== 'ok' && recordExplain(raw, r.txt, r.ranked)) return;
     if (a) { l.pending.push({ raw, type: r.type, txt: r.txt, cands: r.ranked.slice(0, 4).map((x) => x.e.id) }); save(); toast('🎙 À trier en fin de leçon'); if (navigator.vibrate) navigator.vibrate([15, 30, 15]); return vLecon(); }
     l.notes.push(raw); save(); toast('🎙 Pas reconnu : gardé en note'); vLecon();
   }
@@ -294,6 +323,10 @@
     setTimeout(micUI, 0);
     if (h === 'perso') return vPerso();
     if (h === 'fiches') return vFiches();
+    if (micMode() && h !== 'setup') {
+      if (!L()) { S.lesson = newAuto(); save(); }
+      else if (!L().auto && !L().log.length && !Object.keys(L().themes || {}).length) { L().auto = true; save(); }
+    }
     if (!L() || h === 'setup') return vSetup();
     ensure();
     if (h === 'bilan') return vBilan();
@@ -423,6 +456,7 @@
   }
 
   // ---------- Écran : leçon en cours ----------
+  const feedItems = () => { const l = L(); return l.feed && l.feed.length ? l.feed.filter((x) => x.kind === 'exp' || ERR_BY[x.id]) : l.log.filter((x) => ERR_BY[x.id]); };
   function vLecon(hitId, hitKind) {
     const l = L(); if (!l) return vSetup();
     keepScroll = !!$app.querySelector('.big');
@@ -449,14 +483,14 @@
       }).join('')}</div>`;
     }).join('');
     render(`
-      <div class="bar-top"><a class="pill" href="#setup">${l.initials ? esc(l.initials) + ' · ' : ''}${l.worked.length} obj.${l.today.length ? ' · ciblée' : ''}</a>
+      <div class="bar-top">${l.auto ? `<a class="icon-btn" href="#setup" aria-label="Réglages"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></a>` : `<a class="pill" href="#setup">${l.initials ? esc(l.initials) + ' · ' : ''}${l.worked.length} obj.${l.today.length ? ' · ciblée' : ''}</a>`}
         <span class="total" aria-label="${total} erreurs, ${totalOk} réussites"><span style="color:var(--orange-d)">✗${total}</span> <span style="color:var(--blue-d)">✓${totalOk}</span></span>
         <a class="btn btn-dark" href="#bilan" style="width:auto;min-height:44px;padding:0 16px;font-size:15px">Bilan</a></div>
-      ${tabs('lecon')}
+      ${l.auto ? '' : tabs('lecon')}
       ${micMode() ? `<div class="micbox"><button id="bigmic" aria-label="Appuie et parle"><svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Appuie et parle</span></button>
-        <div class="recent">${l.log.slice(-4).reverse().map((x) => `<div class="rc ${x.kind}"><span>${x.kind === 'ok' ? '✓ ' + esc(ERR_BY[x.id].bien) : esc(ERR_BY[x.id].label)}${x.sit ? ' · ' + esc(lc(x.sit)) : ''}</span>${objOf(ERR_BY[x.id]) ? `<i style="background:${COLORS[objOf(ERR_BY[x.id]).split('-')[0]]}">${cd(objOf(ERR_BY[x.id]))}</i>` : ''}</div>`).join('') || '<div class="small muted">Parle normalement à l\'élève en gardant le bouton appuyé : « là, tu as oublié ton angle mort avant de te décaler ».</div>'}
+        <div class="recent">${feedItems().slice(-5).reverse().map((x) => `<div class="rc ${x.kind}"><span>${x.kind === 'exp' ? '📘 ' + esc(uc(x.txt)) : x.kind === 'ok' ? '✓ ' + esc(ERR_BY[x.id].bien) : esc(ERR_BY[x.id].label)}${x.sit ? ' · ' + esc(lc(x.sit)) : ''}</span>${(x.o || [objOf(ERR_BY[x.id])]).filter(Boolean).map((o) => `<i style="background:${COLORS[o.split('-')[0]]}">${cd(o)}</i>`).join('')}</div>`).join('') || `<div class="small muted" style="text-align:center;line-height:1.5">Garde le bouton appuyé et parle normalement à l'élève.<br>Tes explications (« le point de patinage, c'est… ») et ses erreurs (« tu as oublié ton angle mort ») sont reconnues. Le bilan est prêt à la fin.</div>`}
         ${(l.pending || []).length ? `<div class="small" style="color:var(--orange-d);font-weight:700">${l.pending.length} remarque${l.pending.length > 1 ? 's' : ''} à trier dans le bilan</div>` : ''}</div></div>` : ''}
-      <div class="undo"><span>${last ? 'Dernier : ' + esc(lastTxt) : 'Gauche : erreur · Droite : ✓ réussite'}</span><span class="row" style="gap:6px">${last && last.kind === 'err' && !ERR_BY[last.id].plus ? '<button id="sitbtn">Préciser</button>' : ''}<button id="undo" ${last ? '' : 'disabled'}>Annuler</button></span></div>
+      ${l.auto && !feedItems().length ? '<button id="undo" hidden></button>' : `<div class="undo"><span>${l.auto ? 'Mal compris ? Annule le dernier.' : last ? 'Dernier : ' + esc(lastTxt) : 'Gauche : erreur · Droite : ✓ réussite'}</span><span class="row" style="gap:6px">${!l.auto && last && last.kind === 'err' && !ERR_BY[last.id].plus ? '<button id="sitbtn">Préciser</button>' : ''}<button id="undo" ${last || feedItems().length ? '' : 'disabled'}>Annuler</button></span></div>`}
       ${micMode() ? `<details ${S.openBtns ? 'open' : ''} id="btns"><summary>Boutons (si le micro ne suffit pas)</summary>` : ''}
       <div class="big">${big.map(tile).join('')}${ALL.filter((e) => e.inter).map(tile).join('')}</div>
       <details ${S.openOthers ? 'open' : ''} id="others"><summary>Autres erreurs et points positifs</summary><div class="stack" style="gap:12px">${rows}</div></details>
@@ -546,15 +580,27 @@
       .map((r) => ({ ...r, txt: `${r.e.label}${r.sit ? ' — ' + lc(r.sit) : ''} ×${r.n}` }));
   }
   // compétences touchées pendant la leçon, avec leur niveau (coché, sinon retenu pour cet élève, sinon déduit)
-  function levelOf(o) {
-    const l = L(); if (l.levels[o]) return l.levels[o];
-    const mem = l.initials && S.lv && S.lv[l.initials] && S.lv[l.initials][o]; if (mem) return mem;
-    return (l.worked.includes(o) || l.today.includes(o)) ? 'En cours' : 'Non vu';
+  function evid(o) {
+    const l = L(); let e = 0, k = 0;
+    ALL.forEach((x) => { if (objOf(x) !== o) return; e += (l.counts[x.id] || 0) + (l.off[x.id] || 0); k += l.ok[x.id] || 0; });
+    let x = (l.explained || {})[o] || 0; Object.keys(l.themes).forEach((id) => { const t = TH_BY[id]; if (t && l.themes[id].kind && t.obj.includes(o)) x = Math.max(x, 1); });
+    return { e, k, x };
   }
+  // niveau deviné d'après la leçon : expliqué sans réussite = abordé ; réussites nettement majoritaires = acquis ; sinon en cours
+  function guessLevel(o) {
+    const l = L(), v = evid(o);
+    if (!l.auto && !(v.e || v.k || v.x)) return (l.worked.includes(o) || l.today.includes(o)) ? 'En cours' : 'Non vu';
+    if (v.k >= 2 && v.k >= 2 * v.e && !v.x) return 'Acquis';
+    if (v.x && v.k === 0) return 'Abordé';
+    if (v.x && v.e === 0) return 'Abordé';
+    return 'En cours';
+  }
+  function levelOf(o) { const l = L(); return l.levels[o] || guessLevel(o); }
   function touched() {
     const l = L(), set = new Set();
     l.log.forEach((x) => { const o = objOf(ERR_BY[x.id]); if (o) set.add(o); });
     Object.keys(l.themes).forEach((id) => { const t = TH_BY[id]; if (t && l.themes[id].kind) t.obj.forEach((o) => set.add(o)); });
+    Object.keys(l.explained || {}).forEach((o) => set.add(o)); (l.added || []).forEach((o) => set.add(o));
     return [...set].filter((o) => OBJ_BY[o]).sort((a, b) => OBJ_BY[a].idx - OBJ_BY[b].idx);
   }
   function buildBilan() {
@@ -574,7 +620,7 @@
     const elLines = errLines('err', (e) => e.elim && !e.inter);
     const later = nonvu;
     // aide « à cocher dans Suivi Drive »
-    const check = touched().map((o) => [o, new Set([levelOf(o).toLowerCase()])]);
+    const check = touched().filter((o) => levelOf(o) !== 'Non vu').map((o) => [o, new Set([levelOf(o).toLowerCase()])]);
     return { l, errs, plus, strong, worked, thPlus, eLines, iLines, elLines, later, check, cours, rechute, decouv, nonvu };
   }
   function positives(b) {
@@ -589,6 +635,7 @@
   function textPro() {
     const b = buildBilan(), l = b.l, out = [];
     b.worked.forEach((t) => out.push(`${l.themes[t.id].kind} ${themeText(t, l.themes[t.id])}`));
+    if (l.auto && b.check.length) { if (out.length) out.push(''); out.push('Compétences :', ...b.check.map(([o, set]) => `${cd(o)} ${OBJ_BY[o].titre} : ${[...set][0]}`)); }
     const sec = (title, arr) => { if (arr.length) { if (out.length) out.push(''); out.push(title, ...arr.map((r) => r.txt)); } };
     sec('À travailler :', b.cours);
     sec('Rechutes (compétences acquises) :', b.rechute);
@@ -631,11 +678,12 @@
     const lines = (arr) => arr.map((r) => `<div class="res"><div class="h"><span>${esc(r.e.label)}${r.sit ? ' — ' + esc(lc(r.sit)) : ''}</span><span class="row" style="gap:8px">${playBtn(r.e.id)}<b>×${r.n}</b></span></div>${r.e.liens.length ? `<div class="s">${esc(detail(r.e))}</div>` : ''}</div>`).join('');
     const pos = positives(b);
     render(`
-      <div class="row">${back('#lecon')}<div><h1 style="font-size:24px;font-weight:800">Bilan de leçon</h1><div class="small muted">${l.initials ? esc(l.initials) + ' · ' : ''}${l.worked.length} objectifs travaillés</div></div></div>
-      ${b.worked.length ? `<div class="card"><h2>Travaillé</h2>${b.worked.map((t) => `<div class="res"><div class="h"><span>${esc(l.themes[t.id].kind)} ${esc(themeText(t, l.themes[t.id]))}</span></div></div>`).join('')}</div>` : `<a class="card" href="#travail" style="text-decoration:none;color:inherit">Rien de noté dans « Travaillé ». <b style="color:var(--blue-d)">Ajouter</b></a>`}
+      <div class="row">${back('#lecon')}<div><h1 style="font-size:24px;font-weight:800">Bilan de leçon</h1><div class="small muted">${l.auto ? 'Compétences repérées à la voix : vérifie et corrige' : (l.initials ? esc(l.initials) + ' · ' : '') + l.worked.length + ' objectifs travaillés'}</div></div></div>
+      ${b.worked.length ? `<div class="card"><h2>Travaillé</h2>${b.worked.map((t) => `<div class="res"><div class="h"><span>${esc(l.themes[t.id].kind)} ${esc(themeText(t, l.themes[t.id]))}</span></div></div>`).join('')}</div>` : l.auto ? '' : `<a class="card" href="#travail" style="text-decoration:none;color:inherit">Rien de noté dans « Travaillé ». <b style="color:var(--blue-d)">Ajouter</b></a>`}
       ${pos.length ? `<div class="card" style="border:2px solid var(--blue)"><h2 style="color:var(--blue-d)">Points positifs</h2><div>${pos.map(esc).join(' · ')}</div></div>` : ''}
       ${(l.pending || []).length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">À trier (${l.pending.length})</h2><div class="small muted">Remarques dictées que l'appli n'a pas su classer. Touche la bonne erreur, ou garde-la en note.</div>${l.pending.map((p, i) => `<div class="res"><div class="h"><span>« ${esc(p.raw)} »</span></div><div class="pcands">${p.cands.filter((id) => ERR_BY[id]).map((id) => `<button data-pend="${i}|${id}">${esc(p.type === 'ok' ? ERR_BY[id].bien || ERR_BY[id].label : ERR_BY[id].label)}${objOf(ERR_BY[id]) ? ' · ' + cd(objOf(ERR_BY[id])) : ''}</button>`).join('')}<button data-pnote="${i}">Garder en note</button></div></div>`).join('')}</div>` : ''}
-      ${touched().length ? `<div class="card" id="lv-box"><h2>Niveau réel de l'élève</h2><div class="small muted">Coche le niveau pour chaque compétence touchée : les erreurs se trient toutes seules.${l.initials ? ' Retenu pour ' + esc(l.initials) + ' à la prochaine leçon.' : ''}</div>${touched().map((o) => `<div class="lvrow"><div class="lvlab"><i style="background:${COLORS[o.split('-')[0]]}">${cd(o)}</i> ${esc(OBJ_BY[o].titre)}</div><div class="lvseg">${LEVELS.map((v) => `<button data-lv="${o}|${v}" aria-pressed="${levelOf(o) === v}">${v}</button>`).join('')}</div></div>`).join('')}</div>` : ''}
+      ${touched().length || l.auto ? `<div class="card" id="lv-box"><h2>Compétences de la leçon</h2><div class="small muted">J'ai deviné le niveau d'après ce que tu as dit. Corrige si besoin : les erreurs se trient toutes seules. « Non vu » = pas à cocher.</div>${touched().map((o) => { const v = evid(o), last = l.initials && S.lv && S.lv[l.initials] && S.lv[l.initials][o]; return `<div class="lvrow"><div class="lvlab"><i style="background:${COLORS[o.split('-')[0]]}">${cd(o)}</i> ${esc(OBJ_BY[o].titre)}</div><div class="small muted" style="margin:-4px 0 6px">${[v.x ? 'expliqué' : '', v.e ? v.e + ' erreur' + (v.e > 1 ? 's' : '') : '', v.k ? v.k + ' réussite' + (v.k > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') || 'ajouté à la main'}${l.levels[o] ? '' : ' · <b>deviné</b>'}${last ? ' · la dernière fois : ' + esc(lc(last)) : ''}</div><div class="lvseg">${LEVELS.map((v) => `<button data-lv="${o}|${v}" aria-pressed="${levelOf(o) === v}">${v}</button>`).join('')}</div></div>`; }).join('')}
+        <select id="addobj" class="input" style="margin-top:10px"><option value="">+ Ajouter une compétence</option>${OBJ.filter((o) => !touched().includes(o.id)).map((o) => `<option value="${o.id}">${cd(o.id)} ${esc(o.titre)}</option>`).join('')}</select></div>` : ''}
       ${b.cours.length ? `<div class="card"><h2>À travailler</h2><div class="small muted">Erreurs sur des compétences en cours : priorité pour la suite.</div>${lines(b.cours)}</div>` : ''}
       ${b.rechute.length ? `<div class="card" style="border:2px solid #C46F00"><h2 style="color:#8A4E00">Rechutes</h2><div class="small muted">Erreurs sur des compétences acquises : à surveiller.</div>${lines(b.rechute)}</div>` : ''}
       ${b.decouv.length ? `<div class="card" style="opacity:.9"><h2>En découverte</h2><div class="small muted">Compétences juste abordées : normal de se tromper.</div>${lines(b.decouv)}</div>` : ''}
@@ -658,6 +706,7 @@
       if (l.initials) { S.lv = S.lv || {}; (S.lv[l.initials] = S.lv[l.initials] || {})[o] = v; }
       save(); keepScroll = true; vBilan();
     }));
+    const ao = $app.querySelector('#addobj'); if (ao) ao.addEventListener('change', () => { if (!ao.value) return; l.added.push(ao.value); l.levels[ao.value] = l.levels[ao.value] || 'Abordé'; save(); keepScroll = true; vBilan(); });
     $app.querySelectorAll('[data-pend]').forEach((x) => x.addEventListener('click', () => {
       const [i, id] = x.dataset.pend.split('|'); const p = l.pending[+i]; if (!p) return;
       l.pending.splice(+i, 1); if (p.txt && p.txt.split(' ').length <= 8) { S.vl = S.vl || {}; S.vl[p.txt] = id; }
@@ -669,7 +718,7 @@
     $app.querySelector('#celv').addEventListener('click', () => copy(textEleve(), 'Message élève copié'));
     $app.querySelector('#new').addEventListener('click', () => {
       if (!confirm('Remettre à zéro et préparer une nouvelle leçon ?')) return;
-      S.lesson = null; save(); draft = null; go('#setup');
+      S.lesson = micMode() ? newAuto() : null; save(); draft = null; go(micMode() ? '#lecon' : '#setup');
     });
   }
 
