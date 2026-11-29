@@ -310,3 +310,4 @@ body:has(#mic) main{padding-bottom:110px}
 .lvseg button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .pcands{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pcands button{min-height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer}
+[hidden]{display:none!important}

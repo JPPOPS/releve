@@ -587,15 +587,23 @@
     return { e, k, x };
   }
   // niveau deviné d'après la leçon : expliqué sans réussite = abordé ; réussites nettement majoritaires = acquis ; sinon en cours
+  const lastLevel = (o) => { const l = L(); return (l.initials && S.lv && S.lv[l.initials] && S.lv[l.initials][o]) || null; };
   function guessLevel(o) {
-    const l = L(), v = evid(o);
-    if (!l.auto && !(v.e || v.k || v.x)) return (l.worked.includes(o) || l.today.includes(o)) ? 'En cours' : 'Non vu';
-    if (v.k >= 2 && v.k >= 2 * v.e && !v.x) return 'Acquis';
+    const l = L(), v = evid(o), last = lastLevel(o);
+    if (!l.auto && !(v.e || v.k || v.x)) return last || ((l.worked.includes(o) || l.today.includes(o)) ? 'En cours' : 'Non vu');
+    // avec l'historique de l'élève (initiales) : un acquis reste acquis sauf grosse rechute, un en-cours réussi sans erreur passe acquis
+    if (last === 'Acquis') return v.e >= 3 && v.e > v.k ? 'En cours' : 'Acquis';
+    if ((last === 'En cours' || last === 'Abordé') && v.k >= 2 && v.e === 0) return 'Acquis';
+    if (last === 'Abordé' && !v.x) return 'En cours';
+    if (last === 'En cours' && !(v.k >= 2 && v.k >= 2 * v.e)) return 'En cours';
+    if (v.k >= 3 && v.e === 0 && !v.x) return 'Acquis';
     if (v.x && v.k === 0) return 'Abordé';
     if (v.x && v.e === 0) return 'Abordé';
     return 'En cours';
   }
   function levelOf(o) { const l = L(); return l.levels[o] || guessLevel(o); }
+  // garde les niveaux de la leçon pour cet élève (à la copie et à la remise à zéro)
+  function rememberLevels() { const l = L(); if (!l || !l.initials) return; S.lv = S.lv || {}; const m = (S.lv[l.initials] = S.lv[l.initials] || {}); touched().forEach((o) => { const v = levelOf(o); if (v !== 'Non vu') m[o] = v; }); save(); }
   function touched() {
     const l = L(), set = new Set();
     l.log.forEach((x) => { const o = objOf(ERR_BY[x.id]); if (o) set.add(o); });
@@ -682,7 +690,9 @@
       ${b.worked.length ? `<div class="card"><h2>Travaillé</h2>${b.worked.map((t) => `<div class="res"><div class="h"><span>${esc(l.themes[t.id].kind)} ${esc(themeText(t, l.themes[t.id]))}</span></div></div>`).join('')}</div>` : l.auto ? '' : `<a class="card" href="#travail" style="text-decoration:none;color:inherit">Rien de noté dans « Travaillé ». <b style="color:var(--blue-d)">Ajouter</b></a>`}
       ${pos.length ? `<div class="card" style="border:2px solid var(--blue)"><h2 style="color:var(--blue-d)">Points positifs</h2><div>${pos.map(esc).join(' · ')}</div></div>` : ''}
       ${(l.pending || []).length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">À trier (${l.pending.length})</h2><div class="small muted">Remarques dictées que l'appli n'a pas su classer. Touche la bonne erreur, ou garde-la en note.</div>${l.pending.map((p, i) => `<div class="res"><div class="h"><span>« ${esc(p.raw)} »</span></div><div class="pcands">${p.cands.filter((id) => ERR_BY[id]).map((id) => `<button data-pend="${i}|${id}">${esc(p.type === 'ok' ? ERR_BY[id].bien || ERR_BY[id].label : ERR_BY[id].label)}${objOf(ERR_BY[id]) ? ' · ' + cd(objOf(ERR_BY[id])) : ''}</button>`).join('')}<button data-pnote="${i}">Garder en note</button></div></div>`).join('')}</div>` : ''}
-      ${touched().length || l.auto ? `<div class="card" id="lv-box"><h2>Compétences de la leçon</h2><div class="small muted">J'ai deviné le niveau d'après ce que tu as dit. Corrige si besoin : les erreurs se trient toutes seules. « Non vu » = pas à cocher.</div>${touched().map((o) => { const v = evid(o), last = l.initials && S.lv && S.lv[l.initials] && S.lv[l.initials][o]; return `<div class="lvrow"><div class="lvlab"><i style="background:${COLORS[o.split('-')[0]]}">${cd(o)}</i> ${esc(OBJ_BY[o].titre)}</div><div class="small muted" style="margin:-4px 0 6px">${[v.x ? 'expliqué' : '', v.e ? v.e + ' erreur' + (v.e > 1 ? 's' : '') : '', v.k ? v.k + ' réussite' + (v.k > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') || 'ajouté à la main'}${l.levels[o] ? '' : ' · <b>deviné</b>'}${last ? ' · la dernière fois : ' + esc(lc(last)) : ''}</div><div class="lvseg">${LEVELS.map((v) => `<button data-lv="${o}|${v}" aria-pressed="${levelOf(o) === v}">${v}</button>`).join('')}</div></div>`; }).join('')}
+      ${touched().length || l.auto ? `<div class="card" id="lv-box"><h2>Compétences à cocher</h2><div class="small muted">Niveau deviné d'après ce que tu as dit${l.initials ? ' et les leçons précédentes de ' + esc(l.initials) : ''}. Corrige d'un clic : les erreurs se trient toutes seules. « Non vu » = pas à cocher.</div>
+        <div class="row" style="gap:8px;align-items:center;margin:10px 0 4px"><label for="bini" class="small" style="font-weight:700;white-space:nowrap">Élève</label><input id="bini" class="input" maxlength="5" autocomplete="off" placeholder="initiales" value="${esc(l.initials || '')}" style="min-height:44px;width:110px"><span class="small muted">${l.initials && S.lv && S.lv[l.initials] ? Object.values(S.lv[l.initials]).filter((x) => x === 'Acquis').length + ' acquis en mémoire' : 'pour retenir ses acquis'}</span></div>
+        ${touched().map((o) => { const v = evid(o), last = lastLevel(o); return `<div class="lvrow"><div class="lvlab"><i style="background:${COLORS[o.split('-')[0]]}">${cd(o)}</i> ${esc(OBJ_BY[o].titre)}</div><div class="small muted" style="margin:-4px 0 6px">${[v.x ? 'expliqué' : '', v.e ? v.e + ' erreur' + (v.e > 1 ? 's' : '') : '', v.k ? v.k + ' réussite' + (v.k > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') || 'ajouté à la main'}${l.levels[o] ? '' : ' · <b>deviné</b>'}${last ? ' · la dernière fois : ' + esc(lc(last)) : ''}</div><div class="lvseg">${LEVELS.map((v) => `<button data-lv="${o}|${v}" aria-pressed="${levelOf(o) === v}">${v}</button>`).join('')}</div></div>`; }).join('')}
         <select id="addobj" class="input" style="margin-top:10px"><option value="">+ Ajouter une compétence</option>${OBJ.filter((o) => !touched().includes(o.id)).map((o) => `<option value="${o.id}">${cd(o.id)} ${esc(o.titre)}</option>`).join('')}</select></div>` : ''}
       ${b.cours.length ? `<div class="card"><h2>À travailler</h2><div class="small muted">Erreurs sur des compétences en cours : priorité pour la suite.</div>${lines(b.cours)}</div>` : ''}
       ${b.rechute.length ? `<div class="card" style="border:2px solid #C46F00"><h2 style="color:#8A4E00">Rechutes</h2><div class="small muted">Erreurs sur des compétences acquises : à surveiller.</div>${lines(b.rechute)}</div>` : ''}
@@ -693,7 +703,9 @@
       <div class="card stack" id="pl-box"><h2>Prochaine leçon</h2>
         <details ${l.pl.length ? 'open' : ''}><summary>Choisir des thèmes${l.pl.length ? ' (' + l.pl.length + ')' : ''}</summary>${plChips}</details>
         <label for="pln" class="small muted">Note libre</label><textarea id="pln" class="input" rows="2" style="padding:10px 14px;min-height:64px">${esc(l.plNote)}</textarea></div>
-      ${b.check.length ? `<div class="card"><h2>À cocher dans Suivi Drive</h2><div class="small muted">Reprend le niveau réel coché plus haut. N'apparaît pas dans le texte copié.</div>${b.check.map(([o, tags]) => `<div class="res"><div class="h"><span>${cd(o)} ${esc(OBJ_BY[o].titre)}</span></div><div class="s"><b>${[...tags].join(', ')}</b></div></div>`).join('')}</div>` : ''}
+      <div class="card stack" style="gap:8px"><h2>Récapitulatif pour Suivi Drive</h2><div class="small muted">Modifie librement le texte avant de copier.${l.recap != null ? ' <b>Modifié à la main : il ne suit plus les changements faits plus haut.</b>' : ''}</div>
+        <textarea id="recap" class="input" style="padding:12px 14px;line-height:1.45;font-size:15px;min-height:160px;resize:vertical">${esc(l.recap != null ? l.recap : textPro())}</textarea>
+        <button class="btn btn-light" id="rcreset" ${l.recap != null ? '' : 'hidden'} style="min-height:44px;font-size:14px">↺ Refaire le texte depuis le bilan</button></div>
       <div class="spacer stack">
         <button class="btn btn-primary" id="cpro">Copier pour Suivi Drive</button>
         <button class="btn btn-light" id="celv">Copier le message pour l'élève</button>
@@ -703,9 +715,12 @@
     $app.querySelector('#pln').addEventListener('input', (e) => { l.plNote = e.target.value; save(); });
     $app.querySelectorAll('[data-lv]').forEach((x) => x.addEventListener('click', () => {
       const [o, v] = x.dataset.lv.split('|'); l.levels[o] = v;
-      if (l.initials) { S.lv = S.lv || {}; (S.lv[l.initials] = S.lv[l.initials] || {})[o] = v; }
       save(); keepScroll = true; vBilan();
     }));
+    const bi = $app.querySelector('#bini'); if (bi) bi.addEventListener('change', () => { l.initials = bi.value.trim().toUpperCase(); save(); keepScroll = true; vBilan(); });
+    const rc = $app.querySelector('#recap'), fit = () => { rc.style.height = 'auto'; rc.style.height = rc.scrollHeight + 4 + 'px'; };
+    fit(); rc.addEventListener('input', () => { l.recap = rc.value; save(); fit(); const r = $app.querySelector('#rcreset'); if (r) r.hidden = false; });
+    $app.querySelector('#rcreset').addEventListener('click', () => { l.recap = null; save(); keepScroll = true; vBilan(); });
     const ao = $app.querySelector('#addobj'); if (ao) ao.addEventListener('change', () => { if (!ao.value) return; l.added.push(ao.value); l.levels[ao.value] = l.levels[ao.value] || 'Abordé'; save(); keepScroll = true; vBilan(); });
     $app.querySelectorAll('[data-pend]').forEach((x) => x.addEventListener('click', () => {
       const [i, id] = x.dataset.pend.split('|'); const p = l.pending[+i]; if (!p) return;
@@ -714,10 +729,11 @@
     }));
     $app.querySelectorAll('[data-pnote]').forEach((x) => x.addEventListener('click', () => { const p = l.pending.splice(+x.dataset.pnote, 1)[0]; if (p) l.notes.push(p.raw); save(); keepScroll = true; vBilan(); }));
     $app.querySelectorAll('[data-dn]').forEach((x) => x.addEventListener('click', () => { l.notes.splice(+x.dataset.dn, 1); save(); vBilan(); }));
-    $app.querySelector('#cpro').addEventListener('click', () => copy(textPro(), 'Bilan copié'));
+    $app.querySelector('#cpro').addEventListener('click', () => { rememberLevels(); copy($app.querySelector('#recap').value, 'Bilan copié'); });
     $app.querySelector('#celv').addEventListener('click', () => copy(textEleve(), 'Message élève copié'));
     $app.querySelector('#new').addEventListener('click', () => {
       if (!confirm('Remettre à zéro et préparer une nouvelle leçon ?')) return;
+      rememberLevels();
       S.lesson = micMode() ? newAuto() : null; save(); draft = null; go(micMode() ? '#lecon' : '#setup');
     });
   }
