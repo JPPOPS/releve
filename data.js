@@ -231,18 +231,36 @@ window.OPT_LABELS = { niveau: "Jusqu'où", sens: "Sens", cote: "Côté", veh: "V
 /* Fiches explicatives (animation + schéma + texte), reliées aux thèmes et aux erreurs */
 window.FICHES_LISTE = "https://jppops.github.io/jour-j/fiches/";
 window.FICHES = {
+  installation: { titre: "S’installer au poste de conduite", url: "https://jppops.github.io/jour-j/fiches/installation.html", code: "C1.2",
+    parts: [["Les 7 réglages", ""], ["Le siège", "#profondeur"], ["Le dossier", "#dossier"], ["Les rétroviseurs", "#retros"], ["La ceinture", "#ceinture"], ["Avant de monter, pour sortir", "#avant"]] },
   vif: { titre: "Vérifier, Informer, Faire", url: "https://jppops.github.io/jour-j/fiches/vif.html", code: "C1.8",
-    parts: [["Changement de voie", ""], ["Tourner à gauche après un arrêt", "#gauche"]] },
+    parts: [["Changement de voie", ""], ["Tourner à gauche après un arrêt", "#gauche"], ["Champ de vision", "#champ"], ["Quand regarder ?", "#quand"]] },
   chaine: { titre: "La chaîne cinématique", url: "https://jppops.github.io/jour-j/fiches/chaine.html", code: "C1.4 · C1.5 · C1.6",
-    parts: [["Moteur, embrayage, boîte, roues", ""], ["Point de patinage", "#patinage"], ["Régime moteur", "#regime"], ["Frein moteur", "#freinmoteur"], ["Ralentir et rétrograder", "#retrograder"], ["S'arrêter", "#arret"], ["Roue libre", "#rouelibre"], ["Calage", "#calage"], ["Les pieds sur les pédales", "#pieds"], ["La grille de la boîte", "#boite"]] }
+    parts: [["Moteur, embrayage, boîte, roues", ""], ["Point de patinage", "#patinage"], ["Le ralenti moteur", "#ralenti"], ["L’allure lente", "#lente"], ["Régime moteur", "#regime"], ["Sous-régime et sur-régime", "#sousregime"], ["Frein moteur", "#freinmoteur"], ["Ralentir et rétrograder", "#retrograder"], ["S'arrêter", "#arret"], ["Roue libre", "#rouelibre"], ["Calage", "#calage"], ["Les pieds sur les pédales", "#pieds"], ["La grille de la boîte", "#boite"]] },
+  volant: { titre: "Le volant", url: "https://jppops.github.io/jour-j/fiches/volant.html", code: "C1.3 · C1.7",
+    parts: [["Le regard", "#regard"], ["Regarder la solution", "#solution"], ["Les mains : 9 h 15", "#mains"], ["Les tours de volant", "#tours"], ["Courbe", "#courbe"], ["Virage : tiré-glissé", "#virage"], ["Tournant : chevauchement", "#tournant"], ["Le retour du volant", "#retour"], ["Les pièges", "#pieges"], ["Voir en vrai (vidéo)", "#envrai"]] },
+  vitesses: { titre: "Monter les vitesses", url: "https://jppops.github.io/jour-j/fiches/vitesses.html", code: "C1.6",
+    parts: [["Les 4 gestes", ""], ["Force ou vitesse : la logique", "#logique"], ["Je passe la 2e", "#passe2"], ["Je relâche doucement", "#embraye2"], ["Quand changer (Clio 5)", "#plages"], ["La main sur le levier", "#main"], ["Les erreurs", "#erreurs"]] },
+  retro: { titre: "Descendre les vitesses", url: "https://jppops.github.io/jour-j/fiches/retro.html", code: "C1.5 · C1.6",
+    parts: [["Freiner et rétrograder", ""], ["Le frein gardé", "#garde"], ["Vitesse déjà bonne", "#leger"], ["Les erreurs", "#erreurs"]] },
+  tournerd: { titre: "Tourner à droite sans toucher le trottoir", url: "https://jppops.github.io/jour-j/fiches/tourner-droite.html", code: "C2.4",
+    parts: [["L’arrière coupe le virage", ""], ["Le repère du rétroviseur", "#repere"], ["Avant de tourner", "#avant"]] },
+  freinage: { titre: "Doser le freinage", url: "https://jppops.github.io/jour-j/fiches/freinage.html", code: "C1.5",
+    parts: [["Progressif", ""], ["Dégressif", "#degressif"], ["L’erreur : trop tard", "#tard"], ["S’arrêter en douceur", "#douceur"], ["Freiner à fond : l’ABS", "#abs"]] },
+  giratoire: { titre: "Le giratoire du Héron", url: "https://jppops.github.io/jour-j/fiches/giratoire.html", code: "C2.6",
+    parts: [["Choisir mon trajet", ""], ["Ma sortie, ma voie", "#voies"], ["Les pièges", "#pieges"]] }
 };
 window.FICHE_DE = {
   t_vif: "vif", t_chgvoie: "vif",
   angle: "vif", retro: "vif", cligno: "vif", cligno2: "vif",
   t_tournerg: "vif#gauche", tourner: "vif#gauche",
-  t_chaine: "chaine", t_pp: "chaine#patinage", t_demplat: "chaine#patinage", t_lente: "chaine#patinage", calage: "chaine#calage",
-  t_regime: "chaine#regime", rapport: "chaine#regime", accel: "chaine#regime", t_montee: "chaine#regime",
+  t_chaine: "chaine", t_pp: "chaine#patinage", t_demplat: "chaine#patinage", t_lente: "chaine#lente", calage: "chaine#calage",
+  t_regime: "chaine#regime", rapport: "chaine#regime", accel: "chaine#regime", t_montee: "vitesses",
   t_freinmoteur: "chaine#freinmoteur", t_rouelibre: "chaine#rouelibre",
-  t_retro: "chaine#retrograder", t_arret: "chaine#arret", arret: "chaine#arret", frein: "chaine#retrograder",
-  t_pedalier: "chaine#pieds", t_bvstat: "chaine#boite", levier: "chaine#boite"
+  t_retro: "retro", t_arret: "chaine#arret", arret: "chaine#arret", frein: "freinage",
+  t_pedalier: "chaine#pieds", t_bvstat: "chaine#boite", levier: "vitesses#passe2",
+  t_volant: "volant", t_traj: "volant#virage", t_regard: "volant#regard", t_virages: "volant#virage", volant: "volant#virage", regard: "volant#regard",
+  t_gird: "giratoire", giratoire: "giratoire",
+  t_install: "installation", inst: "installation",
+  t_tournerd: "tournerd", t_dosage: "freinage"
 };
