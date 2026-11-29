@@ -59,6 +59,7 @@ window.GRILLE = {
 window.ERREURS = [
   { id: "inst", bien: "Installation complète", label: "Installation incomplète", grille: "inst", liens: [["C1-2", 2]] },
   { id: "calage", bien: "Démarrage sans caler", label: "Calage", grille: "cmd", liens: [["C1-4", 1]] },
+  { id: "embray", bien: "Embrayage bien dosé", label: "Embrayage / point de patinage", grille: "cmd", liens: [["C1-4", 1]] },
   { id: "cote", bien: "Démarrage en côte réussi", label: "Démarrage en côte / recul", grille: "cmd", liens: [["C1-4", 1], ["C1-6", 4]] },
   { id: "arret", bien: "Arrêt précis", label: "Arrêt imprécis", grille: "cmd", liens: [["C1-4", 3]] },
   { id: "accel", bien: "Accélération dosée", label: "Accélération mal dosée", grille: "cmd", liens: [["C1-5", 1]] },
@@ -114,12 +115,13 @@ window.ERREURS = [
    Une erreur absente de cette liste reçoit les SITUATIONS générales. */
 window.PRECISIONS = {
   inst: ["Siège", "Rétroviseurs", "Ceinture", "Appuie-tête", "Volant", "Portières", "Passagers"],
+  embray: ["Démarrage à plat", "Démarrage en côte", "Changement de rapport", "Allure lente", "Manœuvre", "Lâché trop vite", "Pied sur l'embrayage"],
   calage: ["Démarrage à plat", "Démarrage en côte", "Arrêt stop / feu", "Intersection", "Changement de rapport", "Ralentissement", "Manœuvre"],
   cote: ["Recul", "Calage", "Frein à main", "Sur-régime", "Embrayage patiné"],
   arret: ["Trop tôt", "Ligne dépassée", "Stop", "Feu", "Passage piéton", "Repère annoncé", "Derrière un véhicule"],
   accel: ["À-coups au démarrage", "Sur-régime", "Trop timide", "En virage", "Insertion", "Reprise après ralentissement"],
   frein: ["Trop tardif", "Trop brusque", "Dans le virage", "Approche stop / feu", "Derrière un véhicule", "Pas dégressif"],
-  rapport: ["Sous-régime", "Sur-régime", "Rétrogradage oublié", "Montée trop tôt", "1re oubliée", "En virage", "Saut de rapport"],
+  rapport: ["Mauvaise vitesse passée", "Sous-régime", "Sur-régime", "Rétrogradage oublié", "Montée trop tôt", "1re oubliée", "En virage", "Saut de rapport"],
   levier: ["Montée de rapport", "Rétrogradage", "Point mort", "Marche arrière"],
   volant: ["Louvoiement ligne droite", "Virage", "Tourne-à-droite", "Tourne-à-gauche", "Giratoire", "Tenue des mains", "Manœuvre"],
   virage: ["Entrée trop rapide", "Freine dans le virage", "Trajectoire (corde coupée)", "Trop large", "Regard pas vers la sortie", "Virage masqué"],
@@ -254,7 +256,7 @@ window.FICHE_DE = {
   t_vif: "vif", t_chgvoie: "vif",
   angle: "vif", retro: "vif", cligno: "vif", cligno2: "vif",
   t_tournerg: "vif#gauche", tourner: "vif#gauche",
-  t_chaine: "chaine", t_pp: "chaine#patinage", t_demplat: "chaine#patinage", t_lente: "chaine#lente", calage: "chaine#calage",
+  t_chaine: "chaine", t_pp: "chaine#patinage", t_demplat: "chaine#patinage", t_lente: "chaine#lente", calage: "chaine#calage", embray: "chaine#patinage",
   t_regime: "chaine#regime", rapport: "chaine#regime", accel: "chaine#regime", t_montee: "vitesses",
   t_freinmoteur: "chaine#freinmoteur", t_rouelibre: "chaine#rouelibre",
   t_retro: "retro", t_arret: "chaine#arret", arret: "chaine#arret", frein: "freinage",

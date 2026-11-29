@@ -122,9 +122,10 @@
     cligno: ['clignotant', 'cligno', 'pas de clignotant'], cligno2: ['clignotant tard', 'clignotant trop tard', 'mauvais clignotant', 'clignotant pas annule', 'clignotant non annule', 'clignotant reste'],
     calage: ['demarrage', 'bon demarrage', 'cale', 'cales', 'caler', 'calee', 'calage', 'il a cale', 'elle a cale', 'tu as cale'], cote: ['en cote', 'recul en cote', 'recule en cote', 'demarrage en cote'],
     arret: ['arret', 'arrete', 'arret imprecis'], accel: ['accelere', 'acceleration', 'a coup', 'gaz'],
-    frein: ['freine', 'freinage', 'frein', 'pile'], rapport: ['rapport', 'sous regime', 'sur regime', 'retrograde', 'retrogradage', 'mauvaise vitesse'],
+    frein: ['freine', 'freinage', 'frein', 'pile'], rapport: ['rapport', 'mauvais rapport', 'se trompe de rapport', 'trompe de rapport', 'trompes de rapport', 'trompe de vitesse', 'trompes de vitesse', 'de rapport', 'encore de vitesse', 'trompe encore de vitesse', 'mauvaise vitesse', 'sous regime', 'sur regime', 'retrograde', 'retrogradage'],
+    embray: ['embrayage', 'l embrayage', 'patinage', 'point de patinage', 'pedale d embrayage', 'lache l embrayage', 'lache trop vite', 'pied sur l embrayage', 'debraye', 'debrayer', 'embraye', 'embrayer'],
     levier: ['levier', 'regarde le levier', 'regarde la boite'], volant: ['volant', 'trajectoire', 'louvoie', 'zigzag', 'tenue des mains'],
-    regard: ['regard', 'regarde trop pres', 'regarde pas loin', 'yeux'], mar: ['marche arriere', 'demi tour'],
+    regard: ['regard', 'regarde trop pres', 'regardes trop pres', 'regard trop pres', 'regarde pas loin', 'regardes pas loin', 'regarde plus loin', 'regarder plus loin', 'capot', 'devant le capot', 'regarde le capot', 'regardes le capot', 'yeux'], mar: ['marche arriere', 'demi tour'],
     rangement: ['creneau', 'epi', 'bataille', 'rangement', 'garer'], panneau: ['panneau', 'indice formel', 'marquage', 'sens interdit', 'panneau non vu'],
     indice: ['indice informel', 'pieton', 'velo', 'trottinette', 'moto', 'bus', 'enfant', 'ballon', 'portiere'],
     inter: ['intersection', 'carrefour'], vite: ['trop vite', 'vite', 'vitesse excessive', 'allure'], lent: ['trop lent', 'lent', 'hesite', 'hesitant', 'hesitation'],
@@ -134,7 +135,7 @@
     placement: ['placement', 'trop a droite', 'trop a gauche', 'au milieu', 'mal place'], voie: ['mauvaise voie', 'choix de voie', 'preselection'],
     tourner: ['placement pour tourner', 'pas au centre', 'tourne large', 'coupe le virage a gauche'], giratoire: ['giratoire', 'rond point', 'rondpoint'],
     insertion: ['insertion', 'insere', 'voie rapide', 'bretelle', 'voie d insertion'], depass: ['depassement', 'depasse', 'rabattement', 'rabat'],
-    distance: ['distance', 'trop pres', 'colle', 'distance de securite'], lateral: ['ecart lateral', 'lateral', 'frole'],
+    distance: ['distance', 'trop pres', 'colle', 'distance de securite'], lateral: ['ecart lateral', 'lateral', 'distance laterale', 'frole', 'vehicule stationne', 'vehicules stationnes', 'voiture garee', 'voitures garees', 'voiture stationnee', 'voitures stationnees', 'trop pres des voitures', 'trop pres du cycliste', 'trop pres du velo', 'trop pres du trottoir'],
     anticip: ['anticipation', 'anticipe', 'pas anticipe'], itin: ['direction', 'itineraire', 'gps', 'sortie ratee'],
     inst: ['installation', 'siege', 'ceinture', 'reglage'], iv_volant: ['intervention volant', 'je reprends le volant', 'coup de volant'],
     iv_pedales: ['intervention pedale', 'intervention pedales', 'double commande', 'freine pour lui', 'freine pour elle'], iv_verbale: ['intervention verbale'],
@@ -156,17 +157,17 @@
     opts.forEach((o) => { const ot = toks(o); if (!ot.length) return; const hit = ot.filter((w) => tk.includes(w)).length; const sc = hit / ot.length + (hasPhrase(txt, o) ? 1 : 0); if (hit && sc > bs && sc >= .5) { bs = sc; best = o; } });
     return best;
   }
-  function parseVoice(raw) {
+  function parseVoice(raw, allErr) {
     const txt = norm(raw), first = txt.split(' ')[0];
     S.vl = S.vl || {};
     // 1. thème travaillé
-    if (TH_WORDS[first]) {
+    if (!allErr && TH_WORDS[first]) {
       const rest = txt.split(' ').slice(1).join(' '), tk = toks(rest);
       const ranked = THEMES.map((t) => ({ t, s: scoreItem(rest, tk, [t.label], t.label).s })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
       return { type: 'theme', kind: TH_WORDS[first], ranked, txt };
     }
     // 2. réussite ou erreur
-    const okKind = OK_WORDS.some((w) => (' ' + txt + ' ').includes(' ' + w + ' '));
+    const okKind = !allErr && OK_WORDS.some((w) => (' ' + txt + ' ').includes(' ' + w + ' '));
     const clean = OK_WORDS.reduce((t, w) => (' ' + t + ' ').replace(' ' + w + ' ', ' ').trim(), txt);
     const tk = toks(clean);
     const lesson = L();
@@ -194,7 +195,7 @@
     if (k === 'err' && !sit && !e.plus && !micMode()) askSituation();
   }
   // Mots qui signalent une erreur (« tu as oublié… », « trop vite », « attention »). Sans eux, une phrase longue est une explication.
-  const ERR_MARK = ['oublie', 'oublies', 'oublier', 'oubli', 'trop', 'attention', 'pas', 'encore', 'mauvais', 'mauvaise', 'mal', 'tard', 'non', 'rate', 'manque', 'manques', 'faute', 'erreur', 'toujours pas', 'jamais', 'cale', 'cales', 'stop', 'stoppe', 'aie', 'ouh', 'hop', 'danger'];
+  const ERR_MARK = ['oublie', 'oublies', 'oublier', 'oubli', 'trop', 'attention', 'pas', 'encore', 'mauvais', 'mauvaise', 'mal', 'tard', 'non', 'rate', 'manque', 'manques', 'faute', 'erreur', 'toujours pas', 'jamais', 'trompe', 'trompes', 'trompee', 'frole', 'froles', 'restes', 'tu as', 't as', 't es', 'tu t es', 'lache', 'laches', 'gere', 'geres', 'oublies', 'cale', 'cales', 'stop', 'stoppe', 'aie', 'ouh', 'hop', 'danger'];
   const TH_SYN = { t_vif: ['vif', 'verifier informer faire', 'verification', 'angle mort', 'angles morts', 'retroviseur', 'retro'], t_pp: ['patinage', 'point de patinage'], t_install: ['installation', 'siege', 'reglage', 'reglages', 'ceinture'], t_chaine: ['embrayage', 'chaine cinematique'], t_volant: ['volant', 'tenue du volant', 'mains'], t_regard: ['regarder loin', 'regarde loin', 'regarder plus loin', 'regarde plus loin', 'plus loin', 'loin devant', 'regard', 'loin et large'], t_traj: ['trajectoire', 'trajectoires'], t_bvstat: ['boite de vitesse', 'boite de vitesses', 'vitesses'], t_retro: ['retrograder', 'retrogradage', 'retrograde'], t_freinmoteur: ['frein moteur'], t_dosage: ['freinage', 'freiner', 'accelerer', 'acceleration', 'doser'], t_lente: ['allure lente', 'au pas'], t_arret: ['arret', 's arreter'], t_tournerd: ['tourner a droite', 'a droite'], t_tournerg: ['tourner a gauche', 'a gauche'], t_priod: ['priorite a droite'], t_stop: ['stop', 'cedez le passage'], t_girs: ['giratoire', 'rond point'], t_placement: ['placement', 'position sur la route', 'milieu de la voie'], t_allure: ['vitesse adaptee', 'adapter la vitesse', 'allure'], t_mald: ['marche arriere'], t_dt: ['demi tour'], t_creneau: ['creneau'], t_bataille: ['bataille'], t_epi: ['epi'], t_vi: ['insertion', 'voie d insertion'], t_chgvoie: ['changement de voie', 'changer de voie', 'se decaler'], t_depass: ['depasser', 'depassement'], t_dist: ['distance de securite', 'distances de securite'], t_vuln: ['pieton', 'pietons', 'cycliste', 'velo'], t_formels: ['panneau', 'panneaux', 'feu rouge', 'marquage'], t_virages: ['virage', 'virages'], t_eco: ['eco conduite', 'ecoconduite'] };
   function matchThemes(txt) {
     const tk = toks(txt);
@@ -214,27 +215,26 @@
     save(); toast('📘 Expliqué : ' + lab + ' · ' + [...objs].map(cd).join(' ')); vLecon(); return true;
   }
   // Mode micro : la phrase peut contenir plusieurs remarques ; ce qui est douteux est gardé « à trier » en fin de leçon
+  // Mode micro : tout ce qui est dit est une erreur ; l'appli choisit la bonne case
   function handleVoiceFree(raw) {
     const l = L(); ensure();
-    const r = parseVoice(raw);
-    if (r.type === 'theme') { const [a, b] = r.ranked; if (a && a.s >= 1.2 && (!b || b.s < a.s * .8)) return recordTheme(a.t, r.kind); l.notes.push(raw); save(); toast('🎙 Gardé en note'); return vLecon(); }
-    if (r.learned) { recordVoice(r.learned, r.type, r.txt); return; }
-    const got = [];
-    const [a, b] = r.ranked;
-    // pas de mot d'erreur et une vraie phrase : c'est une explication (théorie, consigne, conseil)
-    if (r.type !== 'ok' && !hasMark(r.txt) && r.txt.split(' ').length > 4) { if (recordExplain(raw, r.txt, r.ranked)) return; }
-    if (a && a.s >= 2 && (!b || a.s - b.s >= 1.2 || b.s >= 2)) {
+    const r = parseVoice(raw, true);
+    if (r.learned) { recordVoice(r.learned, 'err', r.txt); return; }
+    const [a, b] = r.ranked, got = [];
+    if (a && a.s >= 1.5 && (!b || a.s - b.s >= .5 || b.s >= 2)) {
       got.push(a.e);
-      // deuxième remarque dans la même phrase (« angle mort et clignotant »)
+      // deuxième erreur dans la même phrase (« angle mort et clignotant »)
       if (b && b.s >= 2 && b.e.id !== a.e.id && objOf(b.e) !== null && / (et|puis|aussi|plus|ni) /.test(' ' + r.txt + ' ') && !(a.e.id === 'vite' || b.e.id === 'vite')) got.push(b.e);
     }
     if (got.length) {
-      got.forEach((e, i) => recordVoice(e, r.type, r.txt, i < got.length - 1));
-      if (got.length > 1) toast('🎙 ' + got.map((e) => (r.type === 'ok' ? '✓ ' + e.bien : '+1 ' + e.label)).join(' · '));
+      got.forEach((e, i) => recordVoice(e, 'err', r.txt, i < got.length - 1));
+      if (got.length > 1) toast('🎙 ' + got.map((e) => '+1 ' + e.label).join(' · '));
       return;
     }
-    if (r.type !== 'ok' && recordExplain(raw, r.txt, r.ranked)) return;
-    if (a) { l.pending.push({ raw, type: r.type, txt: r.txt, cands: r.ranked.slice(0, 4).map((x) => x.e.id) }); save(); toast('🎙 À trier en fin de leçon'); if (navigator.vibrate) navigator.vibrate([15, 30, 15]); return vLecon(); }
+    // pas assez sûr : on garde les erreurs les plus proches, plus celles de la compétence évoquée (« giratoire », « créneau »…)
+    const cands = r.ranked.slice(0, 4).map((x) => x.e.id);
+    matchThemes(r.txt).slice(0, 2).forEach((x) => x.t.obj.forEach((o) => ALL.forEach((e) => { if (objOf(e) === o && !e.plus && !e.inter && !cands.includes(e.id) && cands.length < 6) cands.push(e.id); })));
+    if (cands.length) { l.pending.push({ raw, type: 'err', txt: r.txt, cands }); save(); toast('🎙 À trier en fin de leçon'); if (navigator.vibrate) navigator.vibrate([15, 30, 15]); return vLecon(); }
     l.notes.push(raw); save(); toast('🎙 Pas reconnu : gardé en note'); vLecon();
   }
   function recordTheme(t, kind) {
@@ -488,7 +488,7 @@
         <a class="btn btn-dark" href="#bilan" style="width:auto;min-height:44px;padding:0 16px;font-size:15px">Bilan</a></div>
       ${l.auto ? '' : tabs('lecon')}
       ${micMode() ? `<div class="micbox"><button id="bigmic" aria-label="Appuie et parle"><svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Appuie et parle</span></button>
-        <div class="recent">${feedItems().slice(-5).reverse().map((x) => `<div class="rc ${x.kind}"><span>${x.kind === 'exp' ? '📘 ' + esc(uc(x.txt)) : x.kind === 'ok' ? '✓ ' + esc(ERR_BY[x.id].bien) : esc(ERR_BY[x.id].label)}${x.sit ? ' · ' + esc(lc(x.sit)) : ''}</span>${(x.o || [objOf(ERR_BY[x.id])]).filter(Boolean).map((o) => `<i style="background:${COLORS[o.split('-')[0]]}">${cd(o)}</i>`).join('')}</div>`).join('') || `<div class="small muted" style="text-align:center;line-height:1.5">Garde le bouton appuyé et parle normalement à l'élève.<br>Tes explications (« le point de patinage, c'est… ») et ses erreurs (« tu as oublié ton angle mort ») sont reconnues. Le bilan est prêt à la fin.</div>`}
+        <div class="recent">${feedItems().slice(-5).reverse().map((x) => `<div class="rc ${x.kind}"><span>${x.kind === 'exp' ? '📘 ' + esc(uc(x.txt)) : x.kind === 'ok' ? '✓ ' + esc(ERR_BY[x.id].bien) : esc(ERR_BY[x.id].label)}${x.sit ? ' · ' + esc(lc(x.sit)) : ''}</span>${(x.o || [objOf(ERR_BY[x.id])]).filter(Boolean).map((o) => `<i style="background:${COLORS[o.split('-')[0]]}">${cd(o)}</i>`).join('')}</div>`).join('') || `<div class="small muted" style="text-align:center;line-height:1.5">Garde le bouton appuyé et dis l'erreur, comme tu la dirais à l'élève : « tu as oublié ton angle mort », « trop vite au giratoire ».<br>Tout ce que tu dis est compté comme une erreur et rangé dans la bonne case.</div>`}
         ${(l.pending || []).length ? `<div class="small" style="color:var(--orange-d);font-weight:700">${l.pending.length} remarque${l.pending.length > 1 ? 's' : ''} à trier dans le bilan</div>` : ''}</div></div>` : ''}
       ${l.auto && !feedItems().length ? '<button id="undo" hidden></button>' : `<div class="undo"><span>${l.auto ? 'Mal compris ? Annule le dernier.' : last ? 'Dernier : ' + esc(lastTxt) : 'Gauche : erreur · Droite : ✓ réussite'}</span><span class="row" style="gap:6px">${!l.auto && last && last.kind === 'err' && !ERR_BY[last.id].plus ? '<button id="sitbtn">Préciser</button>' : ''}<button id="undo" ${last || feedItems().length ? '' : 'disabled'}>Annuler</button></span></div>`}
       ${micMode() ? `<details ${S.openBtns ? 'open' : ''} id="btns"><summary>Boutons (si le micro ne suffit pas)</summary>` : ''}
@@ -641,18 +641,25 @@
     return p.concat(l.plNote.trim() ? [l.plNote.trim()] : []).join(' / ');
   }
   // compétences à travailler, déduites des erreurs (les plus fréquentes d'abord)
+  function byError(rows) {
+    const m = new Map();
+    rows.forEach((r) => { const x = m.get(r.e.id) || { e: r.e, n: 0, sits: new Map() }; x.n += r.n; if (r.sit) x.sits.set(r.sit, (x.sits.get(r.sit) || 0) + r.n); m.set(r.e.id, x); });
+    return [...m.values()].sort((a, c) => c.n - a.n || a.e.label.localeCompare(c.e.label));
+  }
+  const xN = (n) => (n > 1 ? ' ×' + n : '');
   function toWork(b) {
     const m = new Map();
-    b.eAll.forEach((r) => { const o = objOf(r.e); if (!o || !OBJ_BY[o]) return; const x = m.get(o) || { o, n: 0, errs: [] }; x.n += r.n; x.errs.push(lc(r.e.label) + (r.n > 1 ? ' ×' + r.n : '')); m.set(o, x); });
+    byError(b.eAll).forEach((r) => { const o = objOf(r.e); if (!o || !OBJ_BY[o]) return; const x = m.get(o) || { o, n: 0, errs: [] }; x.n += r.n; x.errs.push(lc(r.e.label) + xN(r.n)); m.set(o, x); });
     return [...m.values()].sort((a, c) => c.n - a.n || OBJ_BY[a.o].idx - OBJ_BY[c.o].idx);
   }
   function textPro() {
     const b = buildBilan(), l = b.l, out = [];
     if (l.auto) {
-      const errs = b.eAll.reduce((m, r) => { const k = r.e.id + '|' + (r.sit || ''); const p = m.get(k); if (p) p.n += r.n; else m.set(k, { ...r }); return m; }, new Map());
-      const list = [...errs.values()].sort((a, c) => c.n - a.n).map((r) => `${r.e.label}${r.sit ? ' — ' + lc(r.sit) : ''}${r.n > 1 ? ' ×' + r.n : ''}`);
+      const sitT = (t) => lc(t).replace(/\s*\(([^)]*)\)/g, ' $1');
+      const fmt = (r) => `${r.sits.size ? r.e.label.replace(/\s*\([^)]*\)$/, '') : r.e.label}${xN(r.n)}${r.sits.size ? ' (' + [...r.sits].map(([t, n]) => sitT(t) + xN(n)).join(', ') + ')' : ''}`;
+      const list = byError(b.eAll).map(fmt);
       if (list.length) out.push('Erreurs :', ...list.map((t) => '- ' + t));
-      const sev = b.elLines.map((r) => r.txt + ' (éliminatoire à l\'examen)').concat(b.iLines.map((r) => r.txt));
+      const sev = byError(b.elLines).map((r) => fmt(r) + ' — éliminatoire à l\'examen').concat(byError(b.iLines).map(fmt));
       if (sev.length) out.push('', 'Interventions / éliminatoires :', ...sev.map((t) => '- ' + t));
       if ((l.notes || []).length) out.push('', 'Notes : ' + l.notes.join(' ; '));
       const tw = toWork(b), pl = plText(l);
