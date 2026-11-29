@@ -311,3 +311,4 @@ body:has(#mic) main{padding-bottom:110px}
 .pcands{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pcands button{min-height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer}
 [hidden]{display:none!important}
+.cbadge2{font-style:normal;color:#fff;border-radius:8px;padding:2px 7px;font-size:12px;margin-right:4px}

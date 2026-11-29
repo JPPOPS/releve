@@ -629,7 +629,7 @@
     const later = nonvu;
     // aide « à cocher dans Suivi Drive »
     const check = touched().filter((o) => levelOf(o) !== 'Non vu').map((o) => [o, new Set([levelOf(o).toLowerCase()])]);
-    return { l, errs, plus, strong, worked, thPlus, eLines, iLines, elLines, later, check, cours, rechute, decouv, nonvu };
+    return { l, errs, plus, strong, worked, thPlus, eLines, iLines, elLines, later, check, cours, rechute, decouv, nonvu, eAll };
   }
   function positives(b) {
     return b.thPlus.map((t) => `${lc(t.label)} ${'+'.repeat(b.l.themes[t.id].plus)}`)
@@ -640,8 +640,29 @@
     const p = l.pl.map((id) => TH_BY[id] && TH_BY[id].label).filter(Boolean);
     return p.concat(l.plNote.trim() ? [l.plNote.trim()] : []).join(' / ');
   }
+  // compétences à travailler, déduites des erreurs (les plus fréquentes d'abord)
+  function toWork(b) {
+    const m = new Map();
+    b.eAll.forEach((r) => { const o = objOf(r.e); if (!o || !OBJ_BY[o]) return; const x = m.get(o) || { o, n: 0, errs: [] }; x.n += r.n; x.errs.push(lc(r.e.label) + (r.n > 1 ? ' ×' + r.n : '')); m.set(o, x); });
+    return [...m.values()].sort((a, c) => c.n - a.n || OBJ_BY[a.o].idx - OBJ_BY[c.o].idx);
+  }
   function textPro() {
     const b = buildBilan(), l = b.l, out = [];
+    if (l.auto) {
+      const errs = b.eAll.reduce((m, r) => { const k = r.e.id + '|' + (r.sit || ''); const p = m.get(k); if (p) p.n += r.n; else m.set(k, { ...r }); return m; }, new Map());
+      const list = [...errs.values()].sort((a, c) => c.n - a.n).map((r) => `${r.e.label}${r.sit ? ' — ' + lc(r.sit) : ''}${r.n > 1 ? ' ×' + r.n : ''}`);
+      if (list.length) out.push('Erreurs :', ...list.map((t) => '- ' + t));
+      const sev = b.elLines.map((r) => r.txt + ' (éliminatoire à l\'examen)').concat(b.iLines.map((r) => r.txt));
+      if (sev.length) out.push('', 'Interventions / éliminatoires :', ...sev.map((t) => '- ' + t));
+      if ((l.notes || []).length) out.push('', 'Notes : ' + l.notes.join(' ; '));
+      const tw = toWork(b), pl = plText(l);
+      if (tw.length || pl) {
+        out.push('', 'À travailler prochaine leçon :');
+        tw.slice(0, 4).forEach((x) => out.push(`- ${cd(x.o)} ${OBJ_BY[x.o].titre} (${x.errs.join(', ')})`));
+        if (pl) out.push('- ' + pl);
+      }
+      return out.join('\n').trim() || 'Aucune erreur relevée.';
+    }
     b.worked.forEach((t) => out.push(`${l.themes[t.id].kind} ${themeText(t, l.themes[t.id])}`));
     if (l.auto && b.check.length) { if (out.length) out.push(''); out.push('Compétences :', ...b.check.map(([o, set]) => `${cd(o)} ${OBJ_BY[o].titre} : ${[...set][0]}`)); }
     const sec = (title, arr) => { if (arr.length) { if (out.length) out.push(''); out.push(title, ...arr.map((r) => r.txt)); } };
@@ -686,19 +707,22 @@
     const lines = (arr) => arr.map((r) => `<div class="res"><div class="h"><span>${esc(r.e.label)}${r.sit ? ' — ' + esc(lc(r.sit)) : ''}</span><span class="row" style="gap:8px">${playBtn(r.e.id)}<b>×${r.n}</b></span></div>${r.e.liens.length ? `<div class="s">${esc(detail(r.e))}</div>` : ''}</div>`).join('');
     const pos = positives(b);
     render(`
-      <div class="row">${back('#lecon')}<div><h1 style="font-size:24px;font-weight:800">Bilan de leçon</h1><div class="small muted">${l.auto ? 'Compétences repérées à la voix : vérifie et corrige' : (l.initials ? esc(l.initials) + ' · ' : '') + l.worked.length + ' objectifs travaillés'}</div></div></div>
-      ${b.worked.length ? `<div class="card"><h2>Travaillé</h2>${b.worked.map((t) => `<div class="res"><div class="h"><span>${esc(l.themes[t.id].kind)} ${esc(themeText(t, l.themes[t.id]))}</span></div></div>`).join('')}</div>` : l.auto ? '' : `<a class="card" href="#travail" style="text-decoration:none;color:inherit">Rien de noté dans « Travaillé ». <b style="color:var(--blue-d)">Ajouter</b></a>`}
-      ${pos.length ? `<div class="card" style="border:2px solid var(--blue)"><h2 style="color:var(--blue-d)">Points positifs</h2><div>${pos.map(esc).join(' · ')}</div></div>` : ''}
+      <div class="row">${back('#lecon')}<div><h1 style="font-size:24px;font-weight:800">Bilan de leçon</h1><div class="small muted">${l.auto ? 'Relevé d\'erreurs à la voix' : (l.initials ? esc(l.initials) + ' · ' : '') + l.worked.length + ' objectifs travaillés'}</div></div></div>
+      ${l.auto ? '' : b.worked.length ? `<div class="card"><h2>Travaillé</h2>${b.worked.map((t) => `<div class="res"><div class="h"><span>${esc(l.themes[t.id].kind)} ${esc(themeText(t, l.themes[t.id]))}</span></div></div>`).join('')}</div>` : l.auto ? '' : `<a class="card" href="#travail" style="text-decoration:none;color:inherit">Rien de noté dans « Travaillé ». <b style="color:var(--blue-d)">Ajouter</b></a>`}
+      ${l.auto ? '' : pos.length ? `<div class="card" style="border:2px solid var(--blue)"><h2 style="color:var(--blue-d)">Points positifs</h2><div>${pos.map(esc).join(' · ')}</div></div>` : ''}
       ${(l.pending || []).length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">À trier (${l.pending.length})</h2><div class="small muted">Remarques dictées que l'appli n'a pas su classer. Touche la bonne erreur, ou garde-la en note.</div>${l.pending.map((p, i) => `<div class="res"><div class="h"><span>« ${esc(p.raw)} »</span></div><div class="pcands">${p.cands.filter((id) => ERR_BY[id]).map((id) => `<button data-pend="${i}|${id}">${esc(p.type === 'ok' ? ERR_BY[id].bien || ERR_BY[id].label : ERR_BY[id].label)}${objOf(ERR_BY[id]) ? ' · ' + cd(objOf(ERR_BY[id])) : ''}</button>`).join('')}<button data-pnote="${i}">Garder en note</button></div></div>`).join('')}</div>` : ''}
-      ${touched().length || l.auto ? `<div class="card" id="lv-box"><h2>Compétences à cocher</h2><div class="small muted">Niveau deviné d'après ce que tu as dit${l.initials ? ' et les leçons précédentes de ' + esc(l.initials) : ''}. Corrige d'un clic : les erreurs se trient toutes seules. « Non vu » = pas à cocher.</div>
+      ${!l.auto && touched().length ? `<div class="card" id="lv-box"><h2>Compétences à cocher</h2><div class="small muted">Niveau deviné d'après ce que tu as dit${l.initials ? ' et les leçons précédentes de ' + esc(l.initials) : ''}. Corrige d'un clic : les erreurs se trient toutes seules. « Non vu » = pas à cocher.</div>
         <div class="row" style="gap:8px;align-items:center;margin:10px 0 4px"><label for="bini" class="small" style="font-weight:700;white-space:nowrap">Élève</label><input id="bini" class="input" maxlength="5" autocomplete="off" placeholder="initiales" value="${esc(l.initials || '')}" style="min-height:44px;width:110px"><span class="small muted">${l.initials && S.lv && S.lv[l.initials] ? Object.values(S.lv[l.initials]).filter((x) => x === 'Acquis').length + ' acquis en mémoire' : 'pour retenir ses acquis'}</span></div>
         ${touched().map((o) => { const v = evid(o), last = lastLevel(o); return `<div class="lvrow"><div class="lvlab"><i style="background:${COLORS[o.split('-')[0]]}">${cd(o)}</i> ${esc(OBJ_BY[o].titre)}</div><div class="small muted" style="margin:-4px 0 6px">${[v.x ? 'expliqué' : '', v.e ? v.e + ' erreur' + (v.e > 1 ? 's' : '') : '', v.k ? v.k + ' réussite' + (v.k > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') || 'ajouté à la main'}${l.levels[o] ? '' : ' · <b>deviné</b>'}${last ? ' · la dernière fois : ' + esc(lc(last)) : ''}</div><div class="lvseg">${LEVELS.map((v) => `<button data-lv="${o}|${v}" aria-pressed="${levelOf(o) === v}">${v}</button>`).join('')}</div></div>`; }).join('')}
         <select id="addobj" class="input" style="margin-top:10px"><option value="">+ Ajouter une compétence</option>${OBJ.filter((o) => !touched().includes(o.id)).map((o) => `<option value="${o.id}">${cd(o.id)} ${esc(o.titre)}</option>`).join('')}</select></div>` : ''}
-      ${b.cours.length ? `<div class="card"><h2>À travailler</h2><div class="small muted">Erreurs sur des compétences en cours : priorité pour la suite.</div>${lines(b.cours)}</div>` : ''}
-      ${b.rechute.length ? `<div class="card" style="border:2px solid #C46F00"><h2 style="color:#8A4E00">Rechutes</h2><div class="small muted">Erreurs sur des compétences acquises : à surveiller.</div>${lines(b.rechute)}</div>` : ''}
-      ${b.decouv.length ? `<div class="card" style="opacity:.9"><h2>En découverte</h2><div class="small muted">Compétences juste abordées : normal de se tromper.</div>${lines(b.decouv)}</div>` : ''}
+      ${l.auto ? '' : b.cours.length ? `<div class="card"><h2>À travailler</h2><div class="small muted">Erreurs sur des compétences en cours : priorité pour la suite.</div>${lines(b.cours)}</div>` : ''}
+      ${l.auto ? '' : b.rechute.length ? `<div class="card" style="border:2px solid #C46F00"><h2 style="color:#8A4E00">Rechutes</h2><div class="small muted">Erreurs sur des compétences acquises : à surveiller.</div>${lines(b.rechute)}</div>` : ''}
+      ${l.auto ? '' : b.decouv.length ? `<div class="card" style="opacity:.9"><h2>En découverte</h2><div class="small muted">Compétences juste abordées : normal de se tromper.</div>${lines(b.decouv)}</div>` : ''}
+      ${l.auto ? (() => { const all = b.eAll.reduce((m, r) => { const k2 = r.e.id + '|' + (r.sit || ''); const p = m.get(k2); if (p) p.n += r.n; else m.set(k2, { ...r }); return m; }, new Map()); const arr = [...all.values()].sort((x, y) => y.n - x.n); const tw = toWork(b);
+        return (arr.length ? `<div class="card"><h2>Erreurs relevées</h2>${lines(arr)}</div>` : '<div class="card"><h2>Erreurs relevées</h2><div class="muted">Aucune erreur relevée.</div></div>')
+          + (tw.length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">À travailler prochaine leçon</h2><div class="small muted">Déduit des erreurs, les plus fréquentes d'abord. Ajoute ou retire dans « Prochaine leçon » et dans le texte.</div>${tw.slice(0, 4).map((x) => `<div class="res"><div class="h"><span><i class="cbadge2" style="background:${COLORS[x.o.split('-')[0]]}">${cd(x.o)}</i> ${esc(OBJ_BY[x.o].titre)}</span><b>×${x.n}</b></div><div class="s">${esc(x.errs.join(', '))}</div></div>`).join('')}</div>` : ''); })() : ''}
       ${b.elLines.length || b.iLines.length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">Interventions et éliminatoires</h2>${lines(b.elLines.concat(b.iLines))}</div>` : ''}
-      ${b.later.length ? `<div class="card" style="opacity:.85"><h2>Pas encore vu</h2><div class="small muted">Ne compte pas contre l'élève.</div>${lines(b.later)}</div>` : ''}
+      ${l.auto ? '' : b.later.length ? `<div class="card" style="opacity:.85"><h2>Pas encore vu</h2><div class="small muted">Ne compte pas contre l'élève.</div>${lines(b.later)}</div>` : ''}
       ${(l.notes || []).length ? `<div class="card"><h2>Notes dictées</h2><div class="small muted">Non reconnues : à reclasser ou à garder telles quelles. Elles sont copiées pour Suivi Drive.</div>${l.notes.map((n, i) => `<div class="res"><div class="h"><span>${esc(n)}</span><button class="icon-btn" data-dn="${i}" aria-label="Supprimer la note" style="width:36px;height:36px">✕</button></div></div>`).join('')}</div>` : ''}
       <div class="card stack" id="pl-box"><h2>Prochaine leçon</h2>
         <details ${l.pl.length ? 'open' : ''}><summary>Choisir des thèmes${l.pl.length ? ' (' + l.pl.length + ')' : ''}</summary>${plChips}</details>
