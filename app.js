@@ -711,7 +711,8 @@
       <div class="card stack" style="gap:8px"><h2>Texte pour Suivi Drive</h2><div class="small muted">C'est exactement ce qui sera copié. Touche le texte pour le modifier.${l.recap != null ? ' <b>Modifié à la main : il ne suit plus les changements faits plus haut.</b>' : ''}</div>
         <textarea id="recap" class="input" style="padding:12px 14px;line-height:1.45;font-size:15px;min-height:160px;resize:vertical">${esc(l.recap != null ? l.recap : textPro())}</textarea>
         <button class="btn btn-light" id="rcreset" ${l.recap != null ? '' : 'hidden'} style="min-height:44px;font-size:14px">↺ Refaire le texte depuis le bilan</button>
-        <button class="btn btn-primary" id="cpro">Copier pour Suivi Drive</button></div>
+        <button class="btn btn-primary" id="cpro">Copier pour Suivi Drive</button>
+        ${navigator.share ? '<button class="btn btn-light" id="spro">Envoyer vers la tablette…</button>' : ''}</div>
       ${l.auto ? '' : b.worked.length ? `<div class="card"><h2>Travaillé</h2>${b.worked.map((t) => `<div class="res"><div class="h"><span>${esc(l.themes[t.id].kind)} ${esc(themeText(t, l.themes[t.id]))}</span></div></div>`).join('')}</div>` : l.auto ? '' : `<a class="card" href="#travail" style="text-decoration:none;color:inherit">Rien de noté dans « Travaillé ». <b style="color:var(--blue-d)">Ajouter</b></a>`}
       ${l.auto ? '' : pos.length ? `<div class="card" style="border:2px solid var(--blue)"><h2 style="color:var(--blue-d)">Points positifs</h2><div>${pos.map(esc).join(' · ')}</div></div>` : ''}
       ${(l.pending || []).length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">À trier (${l.pending.length})</h2><div class="small muted">Remarques dictées que l'appli n'a pas su classer. Touche la bonne erreur, ou garde-la en note.</div>${l.pending.map((p, i) => `<div class="res"><div class="h"><span>« ${esc(p.raw)} »</span></div><div class="pcands">${p.cands.filter((id) => ERR_BY[id]).map((id) => `<button data-pend="${i}|${id}">${esc(p.type === 'ok' ? ERR_BY[id].bien || ERR_BY[id].label : ERR_BY[id].label)}${objOf(ERR_BY[id]) ? ' · ' + cd(objOf(ERR_BY[id])) : ''}</button>`).join('')}<button data-pnote="${i}">Garder en note</button></div></div>`).join('')}</div>` : ''}
@@ -755,6 +756,7 @@
     $app.querySelectorAll('[data-pnote]').forEach((x) => x.addEventListener('click', () => { const p = l.pending.splice(+x.dataset.pnote, 1)[0]; if (p) l.notes.push(p.raw); save(); keepScroll = true; vBilan(); }));
     $app.querySelectorAll('[data-dn]').forEach((x) => x.addEventListener('click', () => { l.notes.splice(+x.dataset.dn, 1); save(); vBilan(); }));
     $app.querySelector('#cpro').addEventListener('click', () => { rememberLevels(); copy($app.querySelector('#recap').value, 'Bilan copié'); });
+    const sp = $app.querySelector('#spro'); if (sp) sp.addEventListener('click', async () => { rememberLevels(); const t = $app.querySelector('#recap').value; try { await navigator.share({ text: t }); } catch (x) { if (x && x.name !== 'AbortError') copy(t, 'Bilan copié'); } });
     $app.querySelector('#celv').addEventListener('click', () => copy(textEleve(), 'Message élève copié'));
     $app.querySelector('#new').addEventListener('click', () => {
       if (!confirm('Remettre à zéro et préparer une nouvelle leçon ?')) return;
