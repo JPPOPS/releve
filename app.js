@@ -708,6 +708,10 @@
     const pos = positives(b);
     render(`
       <div class="row">${back('#lecon')}<div><h1 style="font-size:24px;font-weight:800">Bilan de leçon</h1><div class="small muted">${l.auto ? 'Relevé d\'erreurs à la voix' : (l.initials ? esc(l.initials) + ' · ' : '') + l.worked.length + ' objectifs travaillés'}</div></div></div>
+      <div class="card stack" style="gap:8px"><h2>Texte pour Suivi Drive</h2><div class="small muted">C'est exactement ce qui sera copié. Touche le texte pour le modifier.${l.recap != null ? ' <b>Modifié à la main : il ne suit plus les changements faits plus haut.</b>' : ''}</div>
+        <textarea id="recap" class="input" style="padding:12px 14px;line-height:1.45;font-size:15px;min-height:160px;resize:vertical">${esc(l.recap != null ? l.recap : textPro())}</textarea>
+        <button class="btn btn-light" id="rcreset" ${l.recap != null ? '' : 'hidden'} style="min-height:44px;font-size:14px">↺ Refaire le texte depuis le bilan</button>
+        <button class="btn btn-primary" id="cpro">Copier pour Suivi Drive</button></div>
       ${l.auto ? '' : b.worked.length ? `<div class="card"><h2>Travaillé</h2>${b.worked.map((t) => `<div class="res"><div class="h"><span>${esc(l.themes[t.id].kind)} ${esc(themeText(t, l.themes[t.id]))}</span></div></div>`).join('')}</div>` : l.auto ? '' : `<a class="card" href="#travail" style="text-decoration:none;color:inherit">Rien de noté dans « Travaillé ». <b style="color:var(--blue-d)">Ajouter</b></a>`}
       ${l.auto ? '' : pos.length ? `<div class="card" style="border:2px solid var(--blue)"><h2 style="color:var(--blue-d)">Points positifs</h2><div>${pos.map(esc).join(' · ')}</div></div>` : ''}
       ${(l.pending || []).length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">À trier (${l.pending.length})</h2><div class="small muted">Remarques dictées que l'appli n'a pas su classer. Touche la bonne erreur, ou garde-la en note.</div>${l.pending.map((p, i) => `<div class="res"><div class="h"><span>« ${esc(p.raw)} »</span></div><div class="pcands">${p.cands.filter((id) => ERR_BY[id]).map((id) => `<button data-pend="${i}|${id}">${esc(p.type === 'ok' ? ERR_BY[id].bien || ERR_BY[id].label : ERR_BY[id].label)}${objOf(ERR_BY[id]) ? ' · ' + cd(objOf(ERR_BY[id])) : ''}</button>`).join('')}<button data-pnote="${i}">Garder en note</button></div></div>`).join('')}</div>` : ''}
@@ -727,23 +731,20 @@
       <div class="card stack" id="pl-box"><h2>Prochaine leçon</h2>
         <details ${l.pl.length ? 'open' : ''}><summary>Choisir des thèmes${l.pl.length ? ' (' + l.pl.length + ')' : ''}</summary>${plChips}</details>
         <label for="pln" class="small muted">Note libre</label><textarea id="pln" class="input" rows="2" style="padding:10px 14px;min-height:64px">${esc(l.plNote)}</textarea></div>
-      <div class="card stack" style="gap:8px"><h2>Récapitulatif pour Suivi Drive</h2><div class="small muted">Modifie librement le texte avant de copier.${l.recap != null ? ' <b>Modifié à la main : il ne suit plus les changements faits plus haut.</b>' : ''}</div>
-        <textarea id="recap" class="input" style="padding:12px 14px;line-height:1.45;font-size:15px;min-height:160px;resize:vertical">${esc(l.recap != null ? l.recap : textPro())}</textarea>
-        <button class="btn btn-light" id="rcreset" ${l.recap != null ? '' : 'hidden'} style="min-height:44px;font-size:14px">↺ Refaire le texte depuis le bilan</button></div>
+
       <div class="spacer stack">
-        <button class="btn btn-primary" id="cpro">Copier pour Suivi Drive</button>
         <button class="btn btn-light" id="celv">Copier le message pour l'élève</button>
         <button class="btn btn-light" id="new" style="border-color:var(--orange);color:var(--orange-d)">Nouvelle leçon (remise à zéro)</button>
       </div>`);
     $app.querySelectorAll('[data-pl]').forEach((x) => x.addEventListener('click', () => { const id = x.dataset.pl; l.pl = l.pl.includes(id) ? l.pl.filter((y) => y !== id) : l.pl.concat(id); save(); vBilan(); }));
-    $app.querySelector('#pln').addEventListener('input', (e) => { l.plNote = e.target.value; save(); });
+    $app.querySelector('#pln').addEventListener('input', (e) => { l.plNote = e.target.value; save(); if (l.recap == null) { const r = $app.querySelector('#recap'); r.value = textPro(); r.dispatchEvent(new Event('fit')); } });
     $app.querySelectorAll('[data-lv]').forEach((x) => x.addEventListener('click', () => {
       const [o, v] = x.dataset.lv.split('|'); l.levels[o] = v;
       save(); keepScroll = true; vBilan();
     }));
     const bi = $app.querySelector('#bini'); if (bi) bi.addEventListener('change', () => { l.initials = bi.value.trim().toUpperCase(); save(); keepScroll = true; vBilan(); });
     const rc = $app.querySelector('#recap'), fit = () => { rc.style.height = 'auto'; rc.style.height = rc.scrollHeight + 4 + 'px'; };
-    fit(); rc.addEventListener('input', () => { l.recap = rc.value; save(); fit(); const r = $app.querySelector('#rcreset'); if (r) r.hidden = false; });
+    fit(); rc.addEventListener('fit', fit); rc.addEventListener('input', () => { l.recap = rc.value; save(); fit(); const r = $app.querySelector('#rcreset'); if (r) r.hidden = false; });
     $app.querySelector('#rcreset').addEventListener('click', () => { l.recap = null; save(); keepScroll = true; vBilan(); });
     const ao = $app.querySelector('#addobj'); if (ao) ao.addEventListener('change', () => { if (!ao.value) return; l.added.push(ao.value); l.levels[ao.value] = l.levels[ao.value] || 'Abordé'; save(); keepScroll = true; vBilan(); });
     $app.querySelectorAll('[data-pend]').forEach((x) => x.addEventListener('click', () => {
