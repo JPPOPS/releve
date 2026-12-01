@@ -322,3 +322,6 @@ body:has(#mic) main{padding-bottom:110px}
 .wsrow{display:flex;gap:10px;align-items:flex-start}
 .wsrow>b{width:26px;flex-shrink:0;padding-top:10px;font-size:14px}
 .wsrow .plchips button{min-height:40px;min-width:52px;padding:0 8px}
+.rcn{min-width:28px;text-align:right}
+.rcx{width:36px;height:36px;border-radius:18px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font-size:15px;cursor:pointer;flex-shrink:0}
+.rcx:active{background:#FBEEE6}

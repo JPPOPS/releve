@@ -484,6 +484,19 @@
     bar.querySelector('#sitx').addEventListener('click', hideSit);
     bar.querySelectorAll('[data-o]').forEach((x) => x.addEventListener('click', () => { hideSit(); count(x.dataset.o, 'err'); }));
   }
+  // erreurs de la leçon regroupées (la plus récente en haut), pour les retirer une par une
+  function errAgg() {
+    const l = L(), m = new Map();
+    l.log.forEach((x, i) => { const e = ERR_BY[x.id]; if (!e || x.kind === 'ok') return; const r = m.get(x.id) || { e, n: 0, first: i }; r.n++; m.set(x.id, r); });
+    return [...m.values()].sort((a, b) => b.first - a.first);
+  }
+  function removeOne(id) {
+    const l = L(); let i = -1; for (let k = l.log.length - 1; k >= 0; k--) if (l.log[k].id === id && l.log[k].kind !== 'ok') { i = k; break; }
+    if (i < 0) return;
+    const x = l.log.splice(i, 1)[0], b = bag(x.kind); b[id] = Math.max(0, (b[id] || 0) - 1); if (!b[id]) delete b[id];
+    if (l.feed) for (let k = l.feed.length - 1; k >= 0; k--) if (l.feed[k].id === id) { l.feed.splice(k, 1); break; }
+    save(); hideSit(); if (navigator.vibrate) navigator.vibrate(15); toast('−1 ' + ERR_BY[id].label); vLecon();
+  }
   function vLecon(hitId, hitKind) {
     const l = L(); if (!l) return vSetup();
     keepScroll = !!$app.querySelector('.big');
@@ -515,7 +528,7 @@
         <a class="btn btn-dark" href="#bilan" style="width:auto;min-height:44px;padding:0 16px;font-size:15px">Bilan</a></div>
       ${l.auto ? '' : tabs('lecon')}
       ${micMode() ? `<div class="micbox"><button id="bigmic" aria-label="Appuie et parle"><svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Appuie et parle</span></button>
-        <div class="recent">${feedItems().slice(-5).reverse().map((x) => `<div class="rc ${x.kind}"><span>${x.kind === 'exp' ? '📘 ' + esc(uc(x.txt)) : x.kind === 'ok' ? '✓ ' + esc(ERR_BY[x.id].bien) : esc(ERR_BY[x.id].label)}${x.sit ? ' · ' + esc(lc(x.sit)) : ''}</span>${(x.o || [objOf(ERR_BY[x.id])]).filter(Boolean).map((o) => `<i style="background:${COLORS[o.split('-')[0]]}">${cd(o)}</i>`).join('')}</div>`).join('') || `<div class="small muted" style="text-align:center;line-height:1.5">Garde le bouton appuyé et dis l'erreur, comme tu la dirais à l'élève : « tu as oublié ton angle mort », « trop vite au giratoire ».<br>Tout ce que tu dis est compté comme une erreur et rangé dans la bonne case.</div>`}
+        <div class="recent">${l.auto ? (() => { const agg = errAgg(); return agg.length ? `<div class="small muted" style="margin-bottom:-2px">${agg.reduce((t, r) => t + r.n, 0)} erreur${agg.reduce((t, r) => t + r.n, 0) > 1 ? 's' : ''} · ✕ retire 1</div>` + agg.map((r) => `<div class="rc err"><span>${esc(r.e.label)}</span><span class="row" style="gap:8px;flex-shrink:0">${objOf(r.e) ? `<i style="background:${COLORS[objOf(r.e).split('-')[0]]}">${cd(objOf(r.e))}</i>` : ''}<b class="rcn">×${r.n}</b><button class="rcx" data-rm="${r.e.id}" aria-label="Retirer une erreur ${esc(r.e.label)}">✕</button></span></div>`).join('') : `<div class="small muted" style="text-align:center;line-height:1.5">Garde le bouton appuyé et dis l'erreur, comme tu la dirais à l'élève : « tu as oublié ton angle mort », « trop vite au giratoire ».<br>Tout ce que tu dis est compté comme une erreur et rangé dans la bonne case.</div>`; })() : feedItems().slice(-5).reverse().map((x) => `<div class="rc ${x.kind}"><span>${x.kind === 'ok' ? '✓ ' + esc(ERR_BY[x.id].bien) : esc(ERR_BY[x.id].label)}</span></div>`).join('')}
         ${l.auto ? `<form id="cmtf" class="cmtf"><input id="cmtin" class="input" autocomplete="off" placeholder="✎ Écrire un commentaire…" value="${esc(cmtDraft)}"><button class="btn btn-dark" type="submit">Ajouter</button></form>${(l.comments || []).length ? `<div class="small muted">${l.comments.length} commentaire${l.comments.length > 1 ? 's' : ''} écrit${l.comments.length > 1 ? 's' : ''} · dans le bilan</div>` : ''}` : ''}
         ${(l.pending || []).length ? `<div class="small" style="color:var(--orange-d);font-weight:700">${l.pending.length} remarque${l.pending.length > 1 ? 's' : ''} à trier dans le bilan</div>` : ''}</div></div>` : ''}
       ${l.auto && !feedItems().length ? '<button id="undo" hidden></button>' : `<div class="undo"><span>${l.auto ? 'Mal compris ? Annule le dernier.' : last ? 'Dernier : ' + esc(lastTxt) : 'Gauche : erreur · Droite : ✓ réussite'}</span><span class="row" style="gap:6px">${!l.auto && last && last.kind === 'err' && !ERR_BY[last.id].plus ? '<button id="sitbtn">Préciser</button>' : ''}<button id="undo" ${last || feedItems().length ? '' : 'disabled'}>Annuler</button></span></div>`}
@@ -524,6 +537,7 @@
       <details ${S.openOthers ? 'open' : ''} id="others" ${l.auto ? 'hidden' : ''}><summary>Autres erreurs et points positifs</summary><div class="stack" style="gap:12px">${rows}</div></details>
       ${micMode() ? '</details>' : ''}`);
     const bm = $app.querySelector('#bigmic'); if (bm) { attachMic(bm); const fm = document.getElementById('mic'); if (fm) fm.remove(); }
+    $app.querySelectorAll('[data-rm]').forEach((x) => x.addEventListener('click', () => removeOne(x.dataset.rm)));
     const ob = $app.querySelector('#otherbtn'); if (ob) ob.addEventListener('click', otherSheet);
     const cf = $app.querySelector('#cmtf');
     if (cf) { const ci = cf.querySelector('#cmtin'); ci.addEventListener('input', () => { cmtDraft = ci.value; });
@@ -709,6 +723,7 @@
     [...set].forEach((o) => (LIEES[o] || []).forEach((r) => set.add(r)));
     return [...set].sort((a, b) => OBJ_BY[a].idx - OBJ_BY[b].idx);
   }
+  const nextSel = (b) => { const l = L(), tw = toWork(b || buildBilan()); return (l.nsel || tw.slice(0, 8).map((x) => x.o)).filter((o) => OBJ_BY[o]); };
   const workedSel = () => { const l = L(); return (l.wsel || suggestedWorked()).filter((o) => OBJ_BY[o]).sort((a, b) => OBJ_BY[a].idx - OBJ_BY[b].idx); };
   function textPro() {
     const b = buildBilan(), l = b.l, out = [];
@@ -722,11 +737,11 @@
       if (sev.length) out.push('', 'Interventions / éliminatoires :', ...sev.map((t) => '- ' + t));
       if ((l.comments || []).length) out.push('', 'Commentaires :', ...l.comments.map((c) => '- ' + c));
       if ((l.notes || []).length) out.push('', 'Notes : ' + l.notes.join(' ; '));
-      const tw = toWork(b), pl = plText(l);
-      if (tw.length || pl) {
+      const tw = toWork(b), ns = nextSel(b), note = (l.plNote || '').trim();
+      if (ns.length || note) {
         out.push('', 'À travailler prochaine leçon :');
-        tw.slice(0, 8).forEach((x) => { out.push(`- ${cd(x.o)} ${OBJ_BY[x.o].titre} (${x.errs.join(', ')})`); (x.sv || new Set()).forEach((t) => out.push(`   · ${t}`)); });
-        if (pl) out.push('- ' + pl);
+        ns.forEach((o) => { const x = tw.find((y) => y.o === o); out.push(`- ${cd(o)} ${OBJ_BY[o].titre}${x ? ` (${x.errs.join(', ')})` : ''}`); if (x) (x.sv || new Set()).forEach((t) => out.push(`   · ${t}`)); });
+        if (note) out.push('- ' + note);
       }
       return out.join('\n').trim() || 'Aucune erreur relevée.';
     }
@@ -779,6 +794,11 @@
         ${Object.keys(REF).map((c) => `<div class="wsrow"><b style="color:${COLORS[c]}">${c}</b><div class="plchips">${OBJ.filter((o) => o.comp === c).map((o) => `<button data-ws="${o.id}" aria-pressed="${ws.includes(o.id)}" title="${esc(o.titre)}">${cd(o.id)}</button>`).join('')}</div></div>`).join('')}
         ${ws.length ? `<div class="small" style="line-height:1.5">${ws.map((o) => `<div><b>${cd(o)}</b> ${esc(OBJ_BY[o].titre)}</div>`).join('')}</div>` : '<div class="small muted">Aucune compétence cochée.</div>'}
         ${l.wsel ? '<button class="btn btn-light" id="wsreset" style="min-height:44px;font-size:14px">↺ Revenir à la suggestion</button>' : ''}</div>`; })() : ''}
+      ${l.auto ? (() => { const tw = toWork(b), ns = nextSel(b); return `<div class="card stack" style="gap:8px;border:2px solid var(--orange)" id="ns-box"><h2 style="color:var(--orange-d)">À travailler prochaine leçon</h2><div class="small muted">${l.nsel ? 'Choisies à la main.' : 'Pré-cochées d\'après les erreurs, les plus fréquentes d\'abord.'} Touche pour ajouter ou retirer.</div>
+          ${Object.keys(REF).map((c) => `<div class="wsrow"><b style="color:${COLORS[c]}">${c}</b><div class="plchips ns">${OBJ.filter((o) => o.comp === c).map((o) => `<button data-ns="${o.id}" aria-pressed="${ns.includes(o.id)}" title="${esc(o.titre)}">${cd(o.id)}</button>`).join('')}</div></div>`).join('')}
+          ${ns.map((o) => { const x = tw.find((y) => y.o === o); return `<div class="res"><div class="h"><span><i class="cbadge2" style="background:${COLORS[o.split('-')[0]]}">${cd(o)}</i> ${esc(OBJ_BY[o].titre)}</span>${x ? `<b>×${x.n}</b>` : ''}</div>${x ? `<div class="s">${esc(x.errs.join(', '))}</div>${[...(x.sv || [])].map((t) => `<div class="s" style="color:var(--ink2)">☐ ${esc(t)}</div>`).join('')}` : '<div class="s">Ajoutée à la main</div>'}</div>`; }).join('') || '<div class="small muted">Aucune compétence choisie.</div>'}
+          ${l.nsel ? '<button class="btn btn-light" id="nsreset" style="min-height:44px;font-size:14px">↺ Revenir à la suggestion</button>' : ''}
+          <label for="pln" class="small muted">Note libre</label><textarea id="pln" class="input" rows="2" style="padding:10px 14px;min-height:64px">${esc(l.plNote)}</textarea></div>`; })() : ''}
       <div class="card stack" style="gap:8px"><h2>Texte pour Suivi Drive</h2><div class="small muted">C'est exactement ce qui sera copié. Touche le texte pour le modifier.${l.recap != null ? ' <b>Modifié à la main : il ne suit plus les changements faits plus haut.</b>' : ''}</div>
         <textarea id="recap" class="input" style="padding:12px 14px;line-height:1.45;font-size:15px;min-height:160px;resize:vertical">${esc(l.recap != null ? l.recap : textPro())}</textarea>
         <button class="btn btn-light" id="rcreset" ${l.recap != null ? '' : 'hidden'} style="min-height:44px;font-size:14px">↺ Refaire le texte depuis le bilan</button>
@@ -796,15 +816,15 @@
       ${l.auto ? '' : b.decouv.length ? `<div class="card" style="opacity:.9"><h2>En découverte</h2><div class="small muted">Compétences juste abordées : normal de se tromper.</div>${lines(b.decouv)}</div>` : ''}
       ${l.auto ? (() => { const all = b.eAll.reduce((m, r) => { const k2 = r.e.id + '|' + (r.sit || ''); const p = m.get(k2); if (p) p.n += r.n; else m.set(k2, { ...r }); return m; }, new Map()); const arr = [...all.values()].sort((x, y) => y.n - x.n); const tw = toWork(b);
         return (arr.length ? `<div class="card"><h2>Erreurs relevées</h2>${lines(arr)}</div>` : '<div class="card"><h2>Erreurs relevées</h2><div class="muted">Aucune erreur relevée.</div></div>')
-          + (tw.length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">À travailler prochaine leçon</h2><div class="small muted">Déduit des erreurs, les plus fréquentes d'abord. Ajoute ou retire dans « Prochaine leçon » et dans le texte.</div>${tw.slice(0, 8).map((x) => `<div class="res"><div class="h"><span><i class="cbadge2" style="background:${COLORS[x.o.split('-')[0]]}">${cd(x.o)}</i> ${esc(OBJ_BY[x.o].titre)}</span><b>×${x.n}</b></div><div class="s">${esc(x.errs.join(', '))}</div>${[...(x.sv || [])].map((t) => `<div class="s" style="color:var(--ink2)">☐ ${esc(t)}</div>`).join('')}</div>`).join('')}</div>` : ''); })() : ''}
+; })() : ''}
       ${b.elLines.length || b.iLines.length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">Interventions et éliminatoires</h2>${lines(b.elLines.concat(b.iLines))}</div>` : ''}
       ${l.auto ? '' : b.later.length ? `<div class="card" style="opacity:.85"><h2>Pas encore vu</h2><div class="small muted">Ne compte pas contre l'élève.</div>${lines(b.later)}</div>` : ''}
       ${l.auto ? `<div class="card stack" style="gap:8px"><h2>Commentaires</h2>${l.comments.map((c, i) => `<div class="res"><div class="h"><span>${esc(c)}</span><button class="icon-btn" data-dc="${i}" aria-label="Supprimer le commentaire" style="width:36px;height:36px">✕</button></div></div>`).join('')}
         <form id="bcmtf" class="cmtf"><input id="bcmtin" class="input" autocomplete="off" placeholder="✎ Écrire un commentaire…"><button class="btn btn-dark" type="submit">Ajouter</button></form></div>` : ''}
       ${(l.notes || []).length ? `<div class="card"><h2>Notes dictées</h2><div class="small muted">Non reconnues : à reclasser ou à garder telles quelles. Elles sont copiées pour Suivi Drive.</div>${l.notes.map((n, i) => `<div class="res"><div class="h"><span>${esc(n)}</span><button class="icon-btn" data-dn="${i}" aria-label="Supprimer la note" style="width:36px;height:36px">✕</button></div></div>`).join('')}</div>` : ''}
-      <div class="card stack" id="pl-box"><h2>Prochaine leçon</h2>
+      ${l.auto ? '' : `<div class="card stack" id="pl-box"><h2>Prochaine leçon</h2>
         <details ${l.pl.length ? 'open' : ''}><summary>Choisir des thèmes${l.pl.length ? ' (' + l.pl.length + ')' : ''}</summary>${plChips}</details>
-        <label for="pln" class="small muted">Note libre</label><textarea id="pln" class="input" rows="2" style="padding:10px 14px;min-height:64px">${esc(l.plNote)}</textarea></div>
+        <label for="pln" class="small muted">Note libre</label><textarea id="pln" class="input" rows="2" style="padding:10px 14px;min-height:64px">${esc(l.plNote)}</textarea></div>`}
 
       <div class="spacer stack">
         <button class="btn btn-light" id="celv">Copier le message pour l'élève</button>
@@ -820,6 +840,10 @@
     $app.querySelectorAll('[data-ws]').forEach((x) => x.addEventListener('click', () => {
       const o = x.dataset.ws, cur = workedSel(); l.wsel = cur.includes(o) ? cur.filter((y) => y !== o) : cur.concat(o); save(); keepScroll = true; vBilan();
     }));
+    $app.querySelectorAll('[data-ns]').forEach((x) => x.addEventListener('click', () => {
+      const o = x.dataset.ns, cur = nextSel(); l.nsel = cur.includes(o) ? cur.filter((y) => y !== o) : cur.concat(o); save(); keepScroll = true; vBilan();
+    }));
+    const nr = $app.querySelector('#nsreset'); if (nr) nr.addEventListener('click', () => { l.nsel = null; save(); keepScroll = true; vBilan(); });
     const wr = $app.querySelector('#wsreset'); if (wr) wr.addEventListener('click', () => { l.wsel = null; save(); keepScroll = true; vBilan(); });
     const rc = $app.querySelector('#recap'), fit = () => { rc.style.height = 'auto'; rc.style.height = rc.scrollHeight + 4 + 'px'; };
     fit(); rc.addEventListener('fit', fit); rc.addEventListener('input', () => { l.recap = rc.value; save(); fit(); const r = $app.querySelector('#rcreset'); if (r) r.hidden = false; });
