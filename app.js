@@ -90,7 +90,7 @@
   function bag(kind) { const l = L(); return kind === 'ok' ? l.ok : kind === 'off' ? l.off : l.counts; }
   function count(id, kind) {
     const l = L(), b = bag(kind);
-    b[id] = (b[id] || 0) + 1; l.log.push({ id, kind }); save();
+    b[id] = (b[id] || 0) + 1; l.log.push({ id, kind }); if (l.feed) feed({ kind, id }); save();
     if (navigator.vibrate) navigator.vibrate(kind === 'ok' ? [20, 40, 20] : kind === 'off' ? [30, 60, 30] : 35);
     const e = ERR_BY[id];
     toast(kind === 'ok' ? `✓ ${e.bien}` : `+1 ${e.label}${kind === 'off' ? ' (non travaillé)' : ''}`);
@@ -124,18 +124,18 @@
     arret: ['arret', 'arrete', 'arret imprecis'], accel: ['accelere', 'acceleration', 'a coup', 'gaz'],
     frein: ['freine', 'freinage', 'frein', 'pile'], rapport: ['rapport', 'mauvais rapport', 'se trompe de rapport', 'trompe de rapport', 'trompes de rapport', 'trompe de vitesse', 'trompes de vitesse', 'de rapport', 'encore de vitesse', 'trompe encore de vitesse', 'mauvaise vitesse', 'sous regime', 'sur regime', 'retrograde', 'retrogradage'],
     embray: ['embrayage', 'l embrayage', 'patinage', 'point de patinage', 'pedale d embrayage', 'lache l embrayage', 'lache trop vite', 'pied sur l embrayage', 'debraye', 'debrayer', 'embraye', 'embrayer'],
-    levier: ['levier', 'regarde le levier', 'regarde la boite'], volant: ['volant', 'trajectoire', 'louvoie', 'zigzag', 'tenue des mains'],
+    levier: ['levier', 'regarde le levier', 'regarde la boite'], volant: ['volant', 'trajectoire', 'louvoie', 'zigzag', 'tenue des mains', 'mains croisees', 'croise les bras', 'croise les mains', 'une main', 'une seule main', 'lache le volant', 'glisse le volant', 'tourne le volant'],
     regard: ['regard', 'regarde trop pres', 'regardes trop pres', 'regard trop pres', 'regarde pas loin', 'regardes pas loin', 'regarde plus loin', 'regarder plus loin', 'capot', 'devant le capot', 'regarde le capot', 'regardes le capot', 'yeux'], mar: ['marche arriere', 'demi tour'],
     rangement: ['creneau', 'epi', 'bataille', 'rangement', 'garer'], panneau: ['panneau', 'indice formel', 'marquage', 'sens interdit', 'panneau non vu'],
     indice: ['indice informel', 'pieton', 'velo', 'trottinette', 'moto', 'bus', 'enfant', 'ballon', 'portiere'],
     inter: ['intersection', 'carrefour'], vite: ['trop vite', 'vite', 'vitesse excessive', 'allure'], lent: ['trop lent', 'lent', 'hesite', 'hesitant', 'hesitation'],
     virage: ['virage', 'courbe'], limit: ['limitation', 'limite', 'km h', 'kilometre heure'], stop: ['stop'],
-    prio: ['priorite', 'priorite a droite', 'cedez', 'cedez le passage', 'refus de priorite'], feu: ['feu rouge', 'feu orange', 'grille le feu'],
+    prio: ['priorite', 'priorite a droite', 'refus de priorite', 'vient de droite', 'venait de droite'], cedez: ['cedez', 'cedez le passage', 'ceder le passage', 'cede le passage', 'cedes le passage', 'cedez passage', 'triangle'], feu: ['feu rouge', 'feu orange', 'grille le feu'],
     ligne: ['ligne continue', 'ligne blanche'], priotourne: ['priorite en tournant', 'en tournant'],
     placement: ['placement', 'trop a droite', 'trop a gauche', 'au milieu', 'mal place'], voie: ['mauvaise voie', 'choix de voie', 'preselection'],
     tourner: ['placement pour tourner', 'pas au centre', 'tourne large', 'coupe le virage a gauche'], giratoire: ['giratoire', 'rond point', 'rondpoint'],
     insertion: ['insertion', 'insere', 'voie rapide', 'bretelle', 'voie d insertion'], depass: ['depassement', 'depasse', 'rabattement', 'rabat'],
-    distance: ['distance', 'trop pres', 'colle', 'distance de securite'], lateral: ['ecart lateral', 'lateral', 'distance laterale', 'frole', 'vehicule stationne', 'vehicules stationnes', 'voiture garee', 'voitures garees', 'voiture stationnee', 'voitures stationnees', 'trop pres des voitures', 'trop pres du cycliste', 'trop pres du velo', 'trop pres du trottoir'],
+    distance: ['distance', 'trop pres', 'colle', 'colles', 'coller', 'voiture devant', 'vehicule devant', 'distance de securite'], lateral: ['ecart lateral', 'lateral', 'distance laterale', 'frole', 'frole le cycliste', 'trop pres du cycliste', 'trop pres du velo', 'trop pres du pieton', 'trop pres de la trottinette'], stationne: ['vehicule stationne', 'vehicules stationnes', 'voiture garee', 'voitures garees', 'voiture stationnee', 'voitures stationnees', 'trop pres des voitures', 'voitures en stationnement', 'vehicules en stationnement', 'stationnement', 'en stationnement'], obstacle: ['obstacle', 'obstacles', 'plot', 'plots', 'travaux', 'poubelle', 'poubelles', 'trottoir', 'trop pres du trottoir', 'bordure', 'ilot', 'terre plein', 'double file'],
     anticip: ['anticipation', 'anticipe', 'pas anticipe'], itin: ['direction', 'itineraire', 'gps', 'sortie ratee'],
     inst: ['installation', 'siege', 'ceinture', 'reglage'], iv_volant: ['intervention volant', 'je reprends le volant', 'coup de volant'],
     iv_pedales: ['intervention pedale', 'intervention pedales', 'double commande', 'freine pour lui', 'freine pour elle'], iv_verbale: ['intervention verbale'],
@@ -181,11 +181,17 @@
     const learned = S.vl[clean] && ERR_BY[S.vl[clean]];
     return { type: okKind ? 'ok' : 'err', ranked, txt: clean, learned };
   }
+  // retire de la phrase les mots qui ont servi à trouver l'erreur, pour que la précision vienne du reste
+  function stripSyn(e, txt) {
+    let t = ' ' + (txt || '') + ' ';
+    (SYN[e.id] || []).concat(e.syn || []).map(norm).sort((a, b) => b.length - a.length).forEach((p) => { if (p && t.includes(' ' + p + ' ')) t = t.replace(' ' + p + ' ', ' '); });
+    return t.trim();
+  }
   function recordVoice(e, kind, txt, quiet) {
     const l = L(); const act = isActive(e);
     const k = kind === 'ok' ? 'ok' : (act ? 'err' : 'off');
     const b = bag(k); b[e.id] = (b[e.id] || 0) + 1;
-    const entry = { id: e.id, kind: k, voice: true }; const sit = k !== 'ok' ? bestPrecision(e, txt) : null; if (sit) entry.sit = sit;
+    const entry = { id: e.id, kind: k, voice: true }; const sit = k !== 'ok' ? (bestPrecision(e, stripSyn(e, txt)) || (['prio', 'cedez'].includes(e.id) ? null : bestPrecision(e, txt))) : null; if (sit) entry.sit = sit;
     l.log.push(entry); if (l.feed) feed({ kind: k, id: e.id, sit }); save();
     if (navigator.vibrate) navigator.vibrate(k === 'ok' ? [20, 40, 20] : 35);
     const code = objOf(e) ? ' · ' + cd(objOf(e)) : '';
@@ -458,15 +464,35 @@
   // ---------- Écran : leçon en cours ----------
   let cmtDraft = '';
   const feedItems = () => { const l = L(); return l.feed && l.feed.length ? l.feed.filter((x) => x.kind === 'exp' || ERR_BY[x.id]) : l.log.filter((x) => ERR_BY[x.id]); };
+  // Mode micro : gros boutons rangés par famille d'erreurs
+  const FAMILLES = [
+    ['Commandes', ['volant', 'calage', 'embray', 'rapport', 'accel', 'frein', 'arret', 'cote']],
+    ['Regard et contrôles', ['angle', 'retro', 'cligno', 'regard']],
+    ['Placement et allure', ['placement', 'vite', 'lent', 'tourner', 'giratoire', 'distance', 'lateral', 'stationne', 'obstacle']],
+    ['Priorités et signalisation', ['prio', 'cedez', 'stop', 'feu', 'panneau', 'indice', 'ligne']],
+    ['Manœuvres et installation', ['rangement', 'mar', 'inst']]
+  ];
+  // bouton « Autre erreur… » : les erreurs qui n'ont pas de gros bouton
+  function otherSheet() {
+    hideSit();
+    const inBig = new Set(FAMILLES.flatMap((f) => f[1]));
+    const list = ALL.filter((e) => !inBig.has(e.id) && !e.inter && !e.plus).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+    const bar = document.createElement('div'); bar.className = 'sitbar';
+    bar.innerHTML = `<div class="row between"><div class="small" style="font-weight:700">Autre erreur</div><button class="icon-btn" id="sitx" aria-label="Fermer" style="width:40px;height:40px">✕</button></div>
+      <div class="vcands">${list.map((e) => `<button data-o="${e.id}"><span>${esc(e.label)}</span>${e.liens.length ? `<i style="background:${COLORS[e.liens[0][0].split('-')[0]]}">${cd(e.liens[0][0])}</i>` : ''}</button>`).join('')}</div>`;
+    document.body.appendChild(bar); document.body.classList.add('has-sit');
+    bar.querySelector('#sitx').addEventListener('click', hideSit);
+    bar.querySelectorAll('[data-o]').forEach((x) => x.addEventListener('click', () => { hideSit(); count(x.dataset.o, 'err'); }));
+  }
   function vLecon(hitId, hitKind) {
     const l = L(); if (!l) return vSetup();
     keepScroll = !!$app.querySelector('.big');
     const total = Object.values(l.counts).reduce((a, b) => a + b, 0);
     const totalOk = Object.values(l.ok).reduce((a, b) => a + b, 0);
-    const big = bigList();
+    const big = L() && L().auto ? FAMILLES.flatMap((f) => f[1]).map((id) => ERR_BY[id]).filter(Boolean) : bigList();
     const last = l.log[l.log.length - 1];
     const lastTxt = last ? (last.kind === 'ok' ? '✓ ' + ERR_BY[last.id].bien : ERR_BY[last.id].label) + (last.sit ? ' · ' + last.sit : '') : '';
-    const okBtn = (e, cls) => e.bien ? `<button class="${cls}" data-ok="${e.id}" aria-label="Bien : ${esc(e.bien)}"><span aria-hidden="true">✓</span><b>${l.ok[e.id] || 0}</b></button>` : '';
+    const okBtn = (e, cls) => e.bien && !l.auto ? `<button class="${cls}" data-ok="${e.id}" aria-label="Bien : ${esc(e.bien)}"><span aria-hidden="true">✓</span><b>${l.ok[e.id] || 0}</b></button>` : '';
     const tile = (e) => {
       const n = l.counts[e.id] || 0;
       return `<div class="tile2 ${e.elim ? 'elim' : ''} ${hitId === e.id ? 'hit-' + hitKind : ''}">
@@ -494,10 +520,11 @@
         ${(l.pending || []).length ? `<div class="small" style="color:var(--orange-d);font-weight:700">${l.pending.length} remarque${l.pending.length > 1 ? 's' : ''} à trier dans le bilan</div>` : ''}</div></div>` : ''}
       ${l.auto && !feedItems().length ? '<button id="undo" hidden></button>' : `<div class="undo"><span>${l.auto ? 'Mal compris ? Annule le dernier.' : last ? 'Dernier : ' + esc(lastTxt) : 'Gauche : erreur · Droite : ✓ réussite'}</span><span class="row" style="gap:6px">${!l.auto && last && last.kind === 'err' && !ERR_BY[last.id].plus ? '<button id="sitbtn">Préciser</button>' : ''}<button id="undo" ${last || feedItems().length ? '' : 'disabled'}>Annuler</button></span></div>`}
       ${micMode() ? `<details ${S.openBtns ? 'open' : ''} id="btns"><summary>Boutons (si le micro ne suffit pas)</summary>` : ''}
-      <div class="big">${big.map(tile).join('')}${ALL.filter((e) => e.inter).map(tile).join('')}</div>
-      <details ${S.openOthers ? 'open' : ''} id="others"><summary>Autres erreurs et points positifs</summary><div class="stack" style="gap:12px">${rows}</div></details>
+      ${l.auto ? `<div class="fams">${FAMILLES.map(([t, ids]) => `<div class="sect">${esc(t)}</div><div class="big small">${ids.map((id) => ERR_BY[id]).filter(Boolean).map(tile).join('')}${t.startsWith('Manœuvres') ? '<div class="tile2 other"><button class="tap-err" id="otherbtn"><span class="lab">Autre erreur…</span><span class="foot"><span class="ref">Les erreurs plus rares</span></span></button></div>' : ''}</div>`).join('')}<div class="sect">Interventions</div><div class="big small">${ALL.filter((e) => e.inter).map(tile).join('')}</div></div>` : `<div class="big">${big.map(tile).join('')}${ALL.filter((e) => e.inter).map(tile).join('')}</div>`}
+      <details ${S.openOthers ? 'open' : ''} id="others" ${l.auto ? 'hidden' : ''}><summary>Autres erreurs et points positifs</summary><div class="stack" style="gap:12px">${rows}</div></details>
       ${micMode() ? '</details>' : ''}`);
     const bm = $app.querySelector('#bigmic'); if (bm) { attachMic(bm); const fm = document.getElementById('mic'); if (fm) fm.remove(); }
+    const ob = $app.querySelector('#otherbtn'); if (ob) ob.addEventListener('click', otherSheet);
     const cf = $app.querySelector('#cmtf');
     if (cf) { const ci = cf.querySelector('#cmtin'); ci.addEventListener('input', () => { cmtDraft = ci.value; });
       cf.addEventListener('submit', (e) => { e.preventDefault(); const t = ci.value.trim(); if (!t) return; ensure(); l.comments.push(t); cmtDraft = ''; save(); toast('✎ Commentaire ajouté'); vLecon(); }); }
@@ -566,7 +593,9 @@
   }
 
   // ---------- Bilan ----------
-  const detail = (e) => e.liens.length ? `${cd(e.liens[0][0])} · ${savoirTxt(e.liens[0])}` : '';
+  // sous-compétence visée : selon la précision si elle est connue, sinon le lien principal de l'erreur
+  const savoirFor = (e, sit) => (sit && window.PREC_SAVOIR && PREC_SAVOIR[e.id] && PREC_SAVOIR[e.id][sit]) || e.liens[0] || null;
+  const detail = (e, sit) => { const s = savoirFor(e, sit); return s ? `${cd(s[0])} · ${savoirTxt(s)}` : ''; };
   const lc = (t) => t.replace(/^./, (c) => c.toLowerCase());
   const uc = (t) => t.replace(/^./, (c) => c.toUpperCase());
   function sitText(id, kind) {
@@ -660,8 +689,11 @@
   }
   function toWork(b) {
     const m = new Map();
-    byError(b.eAll).forEach((r) => { const o = objOf(r.e); if (!o || !OBJ_BY[o]) return; const x = m.get(o) || { o, n: 0, errs: [] }; x.n += r.n; x.errs.push(lc(r.e.label) + xN(r.n)); m.set(o, x); });
-    (b.l.comments || []).forEach((c) => { const o = commentObj(c); if (!o || !OBJ_BY[o]) return; const x = m.get(o) || { o, n: 0, errs: [] }; x.n += 1; x.errs.push('« ' + c + ' »'); m.set(o, x); });
+    byError(b.eAll.concat(b.elLines)).forEach((r) => {
+      const sv = []; if (r.sits.size) r.sits.forEach((n, t) => sv.push(savoirFor(r.e, t))); if (!r.sits.size || [...r.sits.values()].reduce((a, c) => a + c, 0) < r.n) sv.push(savoirFor(r.e, null));
+      sv.filter(Boolean).forEach((s, i) => { const o = s[0]; if (!OBJ_BY[o]) return; const x = m.get(o) || { o, n: 0, errs: [], sv: new Set() }; if (i === 0 || !x.errs.some((t) => t.startsWith(lc(r.e.label)))) { x.n += r.n; x.errs.push(lc(r.e.label) + xN(r.n)); } x.sv.add(savoirTxt(s)); m.set(o, x); });
+    });
+    (b.l.comments || []).forEach((c) => { const o = commentObj(c); if (!o || !OBJ_BY[o]) return; const x = m.get(o) || { o, n: 0, errs: [], sv: new Set() }; x.n += 1; x.errs.push('« ' + c + ' »'); m.set(o, x); });
     return [...m.values()].sort((a, c) => c.n - a.n || OBJ_BY[a.o].idx - OBJ_BY[c.o].idx);
   }
   function textPro() {
@@ -678,7 +710,7 @@
       const tw = toWork(b), pl = plText(l);
       if (tw.length || pl) {
         out.push('', 'À travailler prochaine leçon :');
-        tw.slice(0, 6).forEach((x) => out.push(`- ${cd(x.o)} ${OBJ_BY[x.o].titre} (${x.errs.join(', ')})`));
+        tw.slice(0, 8).forEach((x) => { out.push(`- ${cd(x.o)} ${OBJ_BY[x.o].titre} (${x.errs.join(', ')})`); (x.sv || new Set()).forEach((t) => out.push(`   · ${t}`)); });
         if (pl) out.push('- ' + pl);
       }
       return out.join('\n').trim() || 'Aucune erreur relevée.';
@@ -724,7 +756,7 @@
     const b = buildBilan(), l = b.l;
     keepScroll = keepScroll || !!$app.querySelector('#pl-box');
     const plChips = THEME_GROUPS.map((g, i) => `<div class="sect" style="margin:8px 0 2px">${esc(g)}</div><div class="plchips">${THEMES.filter((t) => t.g === i).map((t) => `<button data-pl="${t.id}" aria-pressed="${l.pl.includes(t.id)}">${esc(uc(t.label))}</button>`).join('')}</div>`).join('');
-    const lines = (arr) => arr.map((r) => `<div class="res"><div class="h"><span>${esc(r.e.label)}${r.sit ? ' — ' + esc(lc(r.sit)) : ''}</span><span class="row" style="gap:8px">${playBtn(r.e.id)}<b>×${r.n}</b></span></div>${r.e.liens.length ? `<div class="s">${esc(detail(r.e))}</div>` : ''}</div>`).join('');
+    const lines = (arr) => arr.map((r) => `<div class="res"><div class="h"><span>${esc(r.e.label)}${r.sit ? ' — ' + esc(lc(r.sit)) : ''}</span><span class="row" style="gap:8px">${playBtn(r.e.id)}<b>×${r.n}</b></span></div>${r.e.liens.length ? `<div class="s">${esc(detail(r.e, r.sit))}</div>` : ''}</div>`).join('');
     const pos = positives(b);
     render(`
       <div class="row">${back('#lecon')}<div><h1 style="font-size:24px;font-weight:800">Bilan de leçon</h1><div class="small muted">${l.auto ? 'Relevé d\'erreurs à la voix' : (l.initials ? esc(l.initials) + ' · ' : '') + l.worked.length + ' objectifs travaillés'}</div></div></div>
@@ -745,7 +777,7 @@
       ${l.auto ? '' : b.decouv.length ? `<div class="card" style="opacity:.9"><h2>En découverte</h2><div class="small muted">Compétences juste abordées : normal de se tromper.</div>${lines(b.decouv)}</div>` : ''}
       ${l.auto ? (() => { const all = b.eAll.reduce((m, r) => { const k2 = r.e.id + '|' + (r.sit || ''); const p = m.get(k2); if (p) p.n += r.n; else m.set(k2, { ...r }); return m; }, new Map()); const arr = [...all.values()].sort((x, y) => y.n - x.n); const tw = toWork(b);
         return (arr.length ? `<div class="card"><h2>Erreurs relevées</h2>${lines(arr)}</div>` : '<div class="card"><h2>Erreurs relevées</h2><div class="muted">Aucune erreur relevée.</div></div>')
-          + (tw.length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">À travailler prochaine leçon</h2><div class="small muted">Déduit des erreurs, les plus fréquentes d'abord. Ajoute ou retire dans « Prochaine leçon » et dans le texte.</div>${tw.slice(0, 6).map((x) => `<div class="res"><div class="h"><span><i class="cbadge2" style="background:${COLORS[x.o.split('-')[0]]}">${cd(x.o)}</i> ${esc(OBJ_BY[x.o].titre)}</span><b>×${x.n}</b></div><div class="s">${esc(x.errs.join(', '))}</div></div>`).join('')}</div>` : ''); })() : ''}
+          + (tw.length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">À travailler prochaine leçon</h2><div class="small muted">Déduit des erreurs, les plus fréquentes d'abord. Ajoute ou retire dans « Prochaine leçon » et dans le texte.</div>${tw.slice(0, 8).map((x) => `<div class="res"><div class="h"><span><i class="cbadge2" style="background:${COLORS[x.o.split('-')[0]]}">${cd(x.o)}</i> ${esc(OBJ_BY[x.o].titre)}</span><b>×${x.n}</b></div><div class="s">${esc(x.errs.join(', '))}</div>${[...(x.sv || [])].map((t) => `<div class="s" style="color:var(--ink2)">☐ ${esc(t)}</div>`).join('')}</div>`).join('')}</div>` : ''); })() : ''}
       ${b.elLines.length || b.iLines.length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">Interventions et éliminatoires</h2>${lines(b.elLines.concat(b.iLines))}</div>` : ''}
       ${l.auto ? '' : b.later.length ? `<div class="card" style="opacity:.85"><h2>Pas encore vu</h2><div class="small muted">Ne compte pas contre l'élève.</div>${lines(b.later)}</div>` : ''}
       ${l.auto ? `<div class="card stack" style="gap:8px"><h2>Commentaires</h2>${l.comments.map((c, i) => `<div class="res"><div class="h"><span>${esc(c)}</span><button class="icon-btn" data-dc="${i}" aria-label="Supprimer le commentaire" style="width:36px;height:36px">✕</button></div></div>`).join('')}

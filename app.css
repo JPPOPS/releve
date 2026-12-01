@@ -315,3 +315,7 @@ body:has(#mic) main{padding-bottom:110px}
 .cmtf{display:flex;gap:8px;width:100%}
 .cmtf .input{flex:1;min-width:0;min-height:48px}
 .cmtf .btn{width:auto;min-height:48px;padding:0 16px;font-size:15px;flex-shrink:0}
+.fams .sect{margin:14px 0 6px}
+.big.small .tile2{min-height:68px;border-radius:14px}
+.big.small .lab{font-size:15px}
+.tile2.other{border-style:dashed;background:var(--soft)}
