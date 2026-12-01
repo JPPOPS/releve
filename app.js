@@ -724,6 +724,10 @@
     return [...set].sort((a, b) => OBJ_BY[a].idx - OBJ_BY[b].idx);
   }
   const nextSel = (b) => { const l = L(), tw = toWork(b || buildBilan()); return (l.nsel || tw.slice(0, 8).map((x) => x.o)).filter((o) => OBJ_BY[o]); };
+  // liste des compétences comme dans Suivi Drive : C1 à C4 dépliables, une case par compétence
+  const cpkOpen = new Set();
+  const compPicker = (attr, sel) => Object.keys(REF).map((c) => { const n = OBJ.filter((o) => o.comp === c && sel.includes(o.id)).length;
+    return `<details class="cpk" data-cpk="${attr}-${c}" ${n || cpkOpen.has(attr + '-' + c) ? 'open' : ''}><summary><span class="cbadge2" style="background:${COLORS[c]}">${c}</span> ${esc(REF[c].titre)}${n ? ` <b>(${n})</b>` : ''}</summary>${OBJ.filter((o) => o.comp === c).map((o) => `<button class="cpkrow" data-${attr}="${o.id}" aria-pressed="${sel.includes(o.id)}"><span class="box">${sel.includes(o.id) ? '✓' : ''}</span><span><b>${cd(o.id)}</b> ${esc(o.titre)}</span></button>`).join('')}</details>`; }).join('');
   const workedSel = () => { const l = L(); return (l.wsel || suggestedWorked()).filter((o) => OBJ_BY[o]).sort((a, b) => OBJ_BY[a].idx - OBJ_BY[b].idx); };
   function textPro() {
     const b = buildBilan(), l = b.l, out = [];
@@ -791,11 +795,10 @@
     render(`
       <div class="row">${back('#lecon')}<div><h1 style="font-size:24px;font-weight:800">Bilan de leçon</h1><div class="small muted">${l.auto ? 'Relevé d\'erreurs à la voix' : (l.initials ? esc(l.initials) + ' · ' : '') + l.worked.length + ' objectifs travaillés'}</div></div></div>
       ${l.auto ? (() => { const ws = workedSel(); return `<div class="card stack" style="gap:8px" id="ws-box"><h2>Compétences travaillées</h2><div class="small muted">${l.wsel ? 'Choisies à la main.' : 'Pré-cochées d\'après la leçon.'} Touche pour ajouter ou retirer.</div>
-        ${Object.keys(REF).map((c) => `<div class="wsrow"><b style="color:${COLORS[c]}">${c}</b><div class="plchips">${OBJ.filter((o) => o.comp === c).map((o) => `<button data-ws="${o.id}" aria-pressed="${ws.includes(o.id)}" title="${esc(o.titre)}">${cd(o.id)}</button>`).join('')}</div></div>`).join('')}
-        ${ws.length ? `<div class="small" style="line-height:1.5">${ws.map((o) => `<div><b>${cd(o)}</b> ${esc(OBJ_BY[o].titre)}</div>`).join('')}</div>` : '<div class="small muted">Aucune compétence cochée.</div>'}
+        ${compPicker('ws', ws)}
         ${l.wsel ? '<button class="btn btn-light" id="wsreset" style="min-height:44px;font-size:14px">↺ Revenir à la suggestion</button>' : ''}</div>`; })() : ''}
       ${l.auto ? (() => { const tw = toWork(b), ns = nextSel(b); return `<div class="card stack" style="gap:8px;border:2px solid var(--orange)" id="ns-box"><h2 style="color:var(--orange-d)">À travailler prochaine leçon</h2><div class="small muted">${l.nsel ? 'Choisies à la main.' : 'Pré-cochées d\'après les erreurs, les plus fréquentes d\'abord.'} Touche pour ajouter ou retirer.</div>
-          ${Object.keys(REF).map((c) => `<div class="wsrow"><b style="color:${COLORS[c]}">${c}</b><div class="plchips ns">${OBJ.filter((o) => o.comp === c).map((o) => `<button data-ns="${o.id}" aria-pressed="${ns.includes(o.id)}" title="${esc(o.titre)}">${cd(o.id)}</button>`).join('')}</div></div>`).join('')}
+          ${compPicker('ns', ns)}
           ${ns.map((o) => { const x = tw.find((y) => y.o === o); return `<div class="res"><div class="h"><span><i class="cbadge2" style="background:${COLORS[o.split('-')[0]]}">${cd(o)}</i> ${esc(OBJ_BY[o].titre)}</span>${x ? `<b>×${x.n}</b>` : ''}</div>${x ? `<div class="s">${esc(x.errs.join(', '))}</div>${[...(x.sv || [])].map((t) => `<div class="s" style="color:var(--ink2)">☐ ${esc(t)}</div>`).join('')}` : '<div class="s">Ajoutée à la main</div>'}</div>`; }).join('') || '<div class="small muted">Aucune compétence choisie.</div>'}
           ${l.nsel ? '<button class="btn btn-light" id="nsreset" style="min-height:44px;font-size:14px">↺ Revenir à la suggestion</button>' : ''}
           <label for="pln" class="small muted">Note libre</label><textarea id="pln" class="input" rows="2" style="padding:10px 14px;min-height:64px">${esc(l.plNote)}</textarea></div>`; })() : ''}
@@ -840,6 +843,7 @@
     $app.querySelectorAll('[data-ws]').forEach((x) => x.addEventListener('click', () => {
       const o = x.dataset.ws, cur = workedSel(); l.wsel = cur.includes(o) ? cur.filter((y) => y !== o) : cur.concat(o); save(); keepScroll = true; vBilan();
     }));
+    $app.querySelectorAll('[data-cpk]').forEach((d) => d.addEventListener('toggle', () => { if (d.open) cpkOpen.add(d.dataset.cpk); else cpkOpen.delete(d.dataset.cpk); }));
     $app.querySelectorAll('[data-ns]').forEach((x) => x.addEventListener('click', () => {
       const o = x.dataset.ns, cur = nextSel(); l.nsel = cur.includes(o) ? cur.filter((y) => y !== o) : cur.concat(o); save(); keepScroll = true; vBilan();
     }));
