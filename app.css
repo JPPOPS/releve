@@ -319,3 +319,6 @@ body:has(#mic) main{padding-bottom:110px}
 .big.small .tile2{min-height:68px;border-radius:14px}
 .big.small .lab{font-size:15px}
 .tile2.other{border-style:dashed;background:var(--soft)}
+.wsrow{display:flex;gap:10px;align-items:flex-start}
+.wsrow>b{width:26px;flex-shrink:0;padding-top:10px;font-size:14px}
+.wsrow .plchips button{min-height:40px;min-width:52px;padding:0 8px}

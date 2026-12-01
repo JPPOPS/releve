@@ -696,9 +696,24 @@
     (b.l.comments || []).forEach((c) => { const o = commentObj(c); if (!o || !OBJ_BY[o]) return; const x = m.get(o) || { o, n: 0, errs: [], sv: new Set() }; x.n += 1; x.errs.push('« ' + c + ' »'); m.set(o, x); });
     return [...m.values()].sort((a, c) => c.n - a.n || OBJ_BY[a.o].idx - OBJ_BY[c.o].idx);
   }
+  // Compétences travaillées : celles des erreurs et commentaires, plus celles qui vont presque toujours avec
+  const LIEES = {
+    'C1-3': ['C1-7'], 'C1-7': ['C1-3'], 'C1-4': ['C1-5', 'C1-6', 'C1-8'], 'C1-6': ['C1-5'], 'C1-9': ['C1-4', 'C1-8'],
+    'C2-3': ['C1-5'], 'C2-4': ['C1-8', 'C2-3'], 'C2-5': ['C2-1', 'C2-3', 'C1-8'], 'C2-6': ['C2-2', 'C2-3', 'C1-8'],
+    'C2-7': ['C1-9', 'C1-8'], 'C3-2': ['C1-8', 'C3-1'], 'C3-5': ['C1-8', 'C3-1']
+  };
+  function suggestedWorked() {
+    const l = L(), set = new Set();
+    l.log.forEach((x) => { const e = ERR_BY[x.id]; if (!e || x.kind === 'ok' || e.plus) return; const s = savoirFor(e, x.sit); if (s && OBJ_BY[s[0]]) set.add(s[0]); });
+    (l.comments || []).forEach((c) => { const o = commentObj(c); if (o && OBJ_BY[o]) set.add(o); });
+    [...set].forEach((o) => (LIEES[o] || []).forEach((r) => set.add(r)));
+    return [...set].sort((a, b) => OBJ_BY[a].idx - OBJ_BY[b].idx);
+  }
+  const workedSel = () => { const l = L(); return (l.wsel || suggestedWorked()).filter((o) => OBJ_BY[o]).sort((a, b) => OBJ_BY[a].idx - OBJ_BY[b].idx); };
   function textPro() {
     const b = buildBilan(), l = b.l, out = [];
     if (l.auto) {
+      const ws = workedSel(); if (ws.length) out.push('Compétences travaillées :', ...ws.map((o) => `- ${cd(o)} ${OBJ_BY[o].titre}`), '');
       const sitT = (t) => lc(t).replace(/\s*\(([^)]*)\)/g, ' $1');
       const fmt = (r) => `${r.sits.size ? r.e.label.replace(/\s*\([^)]*\)$/, '') : r.e.label}${xN(r.n)}${r.sits.size ? ' (' + [...r.sits].map(([t, n]) => sitT(t) + xN(n)).join(', ') + ')' : ''}`;
       const list = byError(b.eAll).map(fmt);
@@ -760,6 +775,10 @@
     const pos = positives(b);
     render(`
       <div class="row">${back('#lecon')}<div><h1 style="font-size:24px;font-weight:800">Bilan de leçon</h1><div class="small muted">${l.auto ? 'Relevé d\'erreurs à la voix' : (l.initials ? esc(l.initials) + ' · ' : '') + l.worked.length + ' objectifs travaillés'}</div></div></div>
+      ${l.auto ? (() => { const ws = workedSel(); return `<div class="card stack" style="gap:8px" id="ws-box"><h2>Compétences travaillées</h2><div class="small muted">${l.wsel ? 'Choisies à la main.' : 'Pré-cochées d\'après la leçon.'} Touche pour ajouter ou retirer.</div>
+        ${Object.keys(REF).map((c) => `<div class="wsrow"><b style="color:${COLORS[c]}">${c}</b><div class="plchips">${OBJ.filter((o) => o.comp === c).map((o) => `<button data-ws="${o.id}" aria-pressed="${ws.includes(o.id)}" title="${esc(o.titre)}">${cd(o.id)}</button>`).join('')}</div></div>`).join('')}
+        ${ws.length ? `<div class="small" style="line-height:1.5">${ws.map((o) => `<div><b>${cd(o)}</b> ${esc(OBJ_BY[o].titre)}</div>`).join('')}</div>` : '<div class="small muted">Aucune compétence cochée.</div>'}
+        ${l.wsel ? '<button class="btn btn-light" id="wsreset" style="min-height:44px;font-size:14px">↺ Revenir à la suggestion</button>' : ''}</div>`; })() : ''}
       <div class="card stack" style="gap:8px"><h2>Texte pour Suivi Drive</h2><div class="small muted">C'est exactement ce qui sera copié. Touche le texte pour le modifier.${l.recap != null ? ' <b>Modifié à la main : il ne suit plus les changements faits plus haut.</b>' : ''}</div>
         <textarea id="recap" class="input" style="padding:12px 14px;line-height:1.45;font-size:15px;min-height:160px;resize:vertical">${esc(l.recap != null ? l.recap : textPro())}</textarea>
         <button class="btn btn-light" id="rcreset" ${l.recap != null ? '' : 'hidden'} style="min-height:44px;font-size:14px">↺ Refaire le texte depuis le bilan</button>
@@ -798,6 +817,10 @@
       save(); keepScroll = true; vBilan();
     }));
     const bi = $app.querySelector('#bini'); if (bi) bi.addEventListener('change', () => { l.initials = bi.value.trim().toUpperCase(); save(); keepScroll = true; vBilan(); });
+    $app.querySelectorAll('[data-ws]').forEach((x) => x.addEventListener('click', () => {
+      const o = x.dataset.ws, cur = workedSel(); l.wsel = cur.includes(o) ? cur.filter((y) => y !== o) : cur.concat(o); save(); keepScroll = true; vBilan();
+    }));
+    const wr = $app.querySelector('#wsreset'); if (wr) wr.addEventListener('click', () => { l.wsel = null; save(); keepScroll = true; vBilan(); });
     const rc = $app.querySelector('#recap'), fit = () => { rc.style.height = 'auto'; rc.style.height = rc.scrollHeight + 4 + 'px'; };
     fit(); rc.addEventListener('fit', fit); rc.addEventListener('input', () => { l.recap = rc.value; save(); fit(); const r = $app.querySelector('#rcreset'); if (r) r.hidden = false; });
     $app.querySelector('#rcreset').addEventListener('click', () => { l.recap = null; save(); keepScroll = true; vBilan(); });
