@@ -26,7 +26,7 @@
   try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { S = fresh(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* */ } }
   const L = () => S.lesson;
-  function ensure() { const l = L(); if (!l) return; l.themes = l.themes || {}; l.pl = l.pl || []; if (l.plNote == null) l.plNote = ''; l.levels = l.levels || {}; l.pending = l.pending || []; l.notes = l.notes || []; l.explained = l.explained || {}; l.feed = l.feed || []; l.added = l.added || []; }
+  function ensure() { const l = L(); if (!l) return; l.themes = l.themes || {}; l.pl = l.pl || []; if (l.plNote == null) l.plNote = ''; l.levels = l.levels || {}; l.pending = l.pending || []; l.notes = l.notes || []; l.explained = l.explained || {}; l.comments = l.comments || []; l.feed = l.feed || []; l.added = l.added || []; }
   const newAuto = () => ({ auto: true, initials: '', worked: [], today: [], counts: {}, ok: {}, off: {}, log: [], start: Date.now() });
   const micMode = () => !!(SR && S.voice !== false);
   const TH_BY = Object.fromEntries(THEMES.map((t) => [t.id, t]));
@@ -118,7 +118,7 @@
   const toks = (s) => norm(s).split(' ').filter((w) => w.length > 1 && !STOPW.has(w)).map(stem);
   // Expressions parlées → erreur (en plus des mots du libellé)
   const SYN = {
-    angle: ['angle mort', 'angles morts', 'epaule', 'coup d oeil'], retro: ['retro', 'retroviseur', 'retros', 'miroir'],
+    angle: ['angle mort', 'angles morts', 'epaule', 'coup d oeil'], retro: ['retro', 'retroviseur', 'retroviseurs', 'retros', 'dans les retros', 'dans le retro', 'dans ses retros', 'regard dans les retros', 'miroir'],
     cligno: ['clignotant', 'cligno', 'pas de clignotant'], cligno2: ['clignotant tard', 'clignotant trop tard', 'mauvais clignotant', 'clignotant pas annule', 'clignotant non annule', 'clignotant reste'],
     calage: ['demarrage', 'bon demarrage', 'cale', 'cales', 'caler', 'calee', 'calage', 'il a cale', 'elle a cale', 'tu as cale'], cote: ['en cote', 'recul en cote', 'recule en cote', 'demarrage en cote'],
     arret: ['arret', 'arrete', 'arret imprecis'], accel: ['accelere', 'acceleration', 'a coup', 'gaz'],
@@ -456,6 +456,7 @@
   }
 
   // ---------- Écran : leçon en cours ----------
+  let cmtDraft = '';
   const feedItems = () => { const l = L(); return l.feed && l.feed.length ? l.feed.filter((x) => x.kind === 'exp' || ERR_BY[x.id]) : l.log.filter((x) => ERR_BY[x.id]); };
   function vLecon(hitId, hitKind) {
     const l = L(); if (!l) return vSetup();
@@ -484,11 +485,12 @@
     }).join('');
     render(`
       <div class="bar-top">${l.auto ? `<a class="icon-btn" href="#setup" aria-label="Réglages"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></a>` : `<a class="pill" href="#setup">${l.initials ? esc(l.initials) + ' · ' : ''}${l.worked.length} obj.${l.today.length ? ' · ciblée' : ''}</a>`}
-        <span class="total" aria-label="${total} erreurs, ${totalOk} réussites"><span style="color:var(--orange-d)">✗${total}</span> <span style="color:var(--blue-d)">✓${totalOk}</span></span>
+        <span class="total" aria-label="${total} erreurs, ${totalOk} réussites"><span style="color:var(--orange-d)">✗${total}</span>${l.auto ? '' : ` <span style="color:var(--blue-d)">✓${totalOk}</span>`}</span>
         <a class="btn btn-dark" href="#bilan" style="width:auto;min-height:44px;padding:0 16px;font-size:15px">Bilan</a></div>
       ${l.auto ? '' : tabs('lecon')}
       ${micMode() ? `<div class="micbox"><button id="bigmic" aria-label="Appuie et parle"><svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Appuie et parle</span></button>
         <div class="recent">${feedItems().slice(-5).reverse().map((x) => `<div class="rc ${x.kind}"><span>${x.kind === 'exp' ? '📘 ' + esc(uc(x.txt)) : x.kind === 'ok' ? '✓ ' + esc(ERR_BY[x.id].bien) : esc(ERR_BY[x.id].label)}${x.sit ? ' · ' + esc(lc(x.sit)) : ''}</span>${(x.o || [objOf(ERR_BY[x.id])]).filter(Boolean).map((o) => `<i style="background:${COLORS[o.split('-')[0]]}">${cd(o)}</i>`).join('')}</div>`).join('') || `<div class="small muted" style="text-align:center;line-height:1.5">Garde le bouton appuyé et dis l'erreur, comme tu la dirais à l'élève : « tu as oublié ton angle mort », « trop vite au giratoire ».<br>Tout ce que tu dis est compté comme une erreur et rangé dans la bonne case.</div>`}
+        ${l.auto ? `<form id="cmtf" class="cmtf"><input id="cmtin" class="input" autocomplete="off" placeholder="✎ Écrire un commentaire…" value="${esc(cmtDraft)}"><button class="btn btn-dark" type="submit">Ajouter</button></form>${(l.comments || []).length ? `<div class="small muted">${l.comments.length} commentaire${l.comments.length > 1 ? 's' : ''} écrit${l.comments.length > 1 ? 's' : ''} · dans le bilan</div>` : ''}` : ''}
         ${(l.pending || []).length ? `<div class="small" style="color:var(--orange-d);font-weight:700">${l.pending.length} remarque${l.pending.length > 1 ? 's' : ''} à trier dans le bilan</div>` : ''}</div></div>` : ''}
       ${l.auto && !feedItems().length ? '<button id="undo" hidden></button>' : `<div class="undo"><span>${l.auto ? 'Mal compris ? Annule le dernier.' : last ? 'Dernier : ' + esc(lastTxt) : 'Gauche : erreur · Droite : ✓ réussite'}</span><span class="row" style="gap:6px">${!l.auto && last && last.kind === 'err' && !ERR_BY[last.id].plus ? '<button id="sitbtn">Préciser</button>' : ''}<button id="undo" ${last || feedItems().length ? '' : 'disabled'}>Annuler</button></span></div>`}
       ${micMode() ? `<details ${S.openBtns ? 'open' : ''} id="btns"><summary>Boutons (si le micro ne suffit pas)</summary>` : ''}
@@ -496,6 +498,9 @@
       <details ${S.openOthers ? 'open' : ''} id="others"><summary>Autres erreurs et points positifs</summary><div class="stack" style="gap:12px">${rows}</div></details>
       ${micMode() ? '</details>' : ''}`);
     const bm = $app.querySelector('#bigmic'); if (bm) { attachMic(bm); const fm = document.getElementById('mic'); if (fm) fm.remove(); }
+    const cf = $app.querySelector('#cmtf');
+    if (cf) { const ci = cf.querySelector('#cmtin'); ci.addEventListener('input', () => { cmtDraft = ci.value; });
+      cf.addEventListener('submit', (e) => { e.preventDefault(); const t = ci.value.trim(); if (!t) return; ensure(); l.comments.push(t); cmtDraft = ''; save(); toast('✎ Commentaire ajouté'); vLecon(); }); }
     const bt = $app.querySelector('#btns'); if (bt) bt.addEventListener('toggle', (e) => { S.openBtns = e.target.open; save(); });
     $app.querySelector('#undo').addEventListener('click', undo);
     const sb = $app.querySelector('#sitbtn'); if (sb) sb.addEventListener('click', () => askSituation(true));
@@ -647,9 +652,16 @@
     return [...m.values()].sort((a, c) => c.n - a.n || a.e.label.localeCompare(c.e.label));
   }
   const xN = (n) => (n > 1 ? ' ×' + n : '');
+  // compétence évoquée par un commentaire écrit (sans le compter comme erreur)
+  function commentObj(c) {
+    const txt = norm(c), r = parseVoice(c, true), [a, b] = r.ranked;
+    if (a && a.s >= 1.5 && (!b || a.s - b.s >= .5) && objOf(a.e)) return objOf(a.e);
+    const th = matchThemes(txt)[0]; return th && th.t.obj[0] ? th.t.obj[0] : null;
+  }
   function toWork(b) {
     const m = new Map();
     byError(b.eAll).forEach((r) => { const o = objOf(r.e); if (!o || !OBJ_BY[o]) return; const x = m.get(o) || { o, n: 0, errs: [] }; x.n += r.n; x.errs.push(lc(r.e.label) + xN(r.n)); m.set(o, x); });
+    (b.l.comments || []).forEach((c) => { const o = commentObj(c); if (!o || !OBJ_BY[o]) return; const x = m.get(o) || { o, n: 0, errs: [] }; x.n += 1; x.errs.push('« ' + c + ' »'); m.set(o, x); });
     return [...m.values()].sort((a, c) => c.n - a.n || OBJ_BY[a.o].idx - OBJ_BY[c.o].idx);
   }
   function textPro() {
@@ -661,11 +673,12 @@
       if (list.length) out.push('Erreurs :', ...list.map((t) => '- ' + t));
       const sev = byError(b.elLines).map((r) => fmt(r) + ' — éliminatoire à l\'examen').concat(byError(b.iLines).map(fmt));
       if (sev.length) out.push('', 'Interventions / éliminatoires :', ...sev.map((t) => '- ' + t));
+      if ((l.comments || []).length) out.push('', 'Commentaires :', ...l.comments.map((c) => '- ' + c));
       if ((l.notes || []).length) out.push('', 'Notes : ' + l.notes.join(' ; '));
       const tw = toWork(b), pl = plText(l);
       if (tw.length || pl) {
         out.push('', 'À travailler prochaine leçon :');
-        tw.slice(0, 4).forEach((x) => out.push(`- ${cd(x.o)} ${OBJ_BY[x.o].titre} (${x.errs.join(', ')})`));
+        tw.slice(0, 6).forEach((x) => out.push(`- ${cd(x.o)} ${OBJ_BY[x.o].titre} (${x.errs.join(', ')})`));
         if (pl) out.push('- ' + pl);
       }
       return out.join('\n').trim() || 'Aucune erreur relevée.';
@@ -732,9 +745,11 @@
       ${l.auto ? '' : b.decouv.length ? `<div class="card" style="opacity:.9"><h2>En découverte</h2><div class="small muted">Compétences juste abordées : normal de se tromper.</div>${lines(b.decouv)}</div>` : ''}
       ${l.auto ? (() => { const all = b.eAll.reduce((m, r) => { const k2 = r.e.id + '|' + (r.sit || ''); const p = m.get(k2); if (p) p.n += r.n; else m.set(k2, { ...r }); return m; }, new Map()); const arr = [...all.values()].sort((x, y) => y.n - x.n); const tw = toWork(b);
         return (arr.length ? `<div class="card"><h2>Erreurs relevées</h2>${lines(arr)}</div>` : '<div class="card"><h2>Erreurs relevées</h2><div class="muted">Aucune erreur relevée.</div></div>')
-          + (tw.length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">À travailler prochaine leçon</h2><div class="small muted">Déduit des erreurs, les plus fréquentes d'abord. Ajoute ou retire dans « Prochaine leçon » et dans le texte.</div>${tw.slice(0, 4).map((x) => `<div class="res"><div class="h"><span><i class="cbadge2" style="background:${COLORS[x.o.split('-')[0]]}">${cd(x.o)}</i> ${esc(OBJ_BY[x.o].titre)}</span><b>×${x.n}</b></div><div class="s">${esc(x.errs.join(', '))}</div></div>`).join('')}</div>` : ''); })() : ''}
+          + (tw.length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">À travailler prochaine leçon</h2><div class="small muted">Déduit des erreurs, les plus fréquentes d'abord. Ajoute ou retire dans « Prochaine leçon » et dans le texte.</div>${tw.slice(0, 6).map((x) => `<div class="res"><div class="h"><span><i class="cbadge2" style="background:${COLORS[x.o.split('-')[0]]}">${cd(x.o)}</i> ${esc(OBJ_BY[x.o].titre)}</span><b>×${x.n}</b></div><div class="s">${esc(x.errs.join(', '))}</div></div>`).join('')}</div>` : ''); })() : ''}
       ${b.elLines.length || b.iLines.length ? `<div class="card" style="border:2px solid var(--orange)"><h2 style="color:var(--orange-d)">Interventions et éliminatoires</h2>${lines(b.elLines.concat(b.iLines))}</div>` : ''}
       ${l.auto ? '' : b.later.length ? `<div class="card" style="opacity:.85"><h2>Pas encore vu</h2><div class="small muted">Ne compte pas contre l'élève.</div>${lines(b.later)}</div>` : ''}
+      ${l.auto ? `<div class="card stack" style="gap:8px"><h2>Commentaires</h2>${l.comments.map((c, i) => `<div class="res"><div class="h"><span>${esc(c)}</span><button class="icon-btn" data-dc="${i}" aria-label="Supprimer le commentaire" style="width:36px;height:36px">✕</button></div></div>`).join('')}
+        <form id="bcmtf" class="cmtf"><input id="bcmtin" class="input" autocomplete="off" placeholder="✎ Écrire un commentaire…"><button class="btn btn-dark" type="submit">Ajouter</button></form></div>` : ''}
       ${(l.notes || []).length ? `<div class="card"><h2>Notes dictées</h2><div class="small muted">Non reconnues : à reclasser ou à garder telles quelles. Elles sont copiées pour Suivi Drive.</div>${l.notes.map((n, i) => `<div class="res"><div class="h"><span>${esc(n)}</span><button class="icon-btn" data-dn="${i}" aria-label="Supprimer la note" style="width:36px;height:36px">✕</button></div></div>`).join('')}</div>` : ''}
       <div class="card stack" id="pl-box"><h2>Prochaine leçon</h2>
         <details ${l.pl.length ? 'open' : ''}><summary>Choisir des thèmes${l.pl.length ? ' (' + l.pl.length + ')' : ''}</summary>${plChips}</details>
@@ -761,6 +776,8 @@
       recordVoice(ERR_BY[id], p.type, p.txt, true); save(); keepScroll = true; vBilan();
     }));
     $app.querySelectorAll('[data-pnote]').forEach((x) => x.addEventListener('click', () => { const p = l.pending.splice(+x.dataset.pnote, 1)[0]; if (p) l.notes.push(p.raw); save(); keepScroll = true; vBilan(); }));
+    $app.querySelectorAll('[data-dc]').forEach((x) => x.addEventListener('click', () => { l.comments.splice(+x.dataset.dc, 1); save(); keepScroll = true; vBilan(); }));
+    const bcf = $app.querySelector('#bcmtf'); if (bcf) bcf.addEventListener('submit', (e) => { e.preventDefault(); const t = bcf.querySelector('#bcmtin').value.trim(); if (!t) return; l.comments.push(t); save(); keepScroll = true; vBilan(); });
     $app.querySelectorAll('[data-dn]').forEach((x) => x.addEventListener('click', () => { l.notes.splice(+x.dataset.dn, 1); save(); vBilan(); }));
     $app.querySelector('#cpro').addEventListener('click', () => { rememberLevels(); copy($app.querySelector('#recap').value, 'Bilan copié'); });
     const sp = $app.querySelector('#spro'); if (sp) sp.addEventListener('click', async () => { rememberLevels(); const t = $app.querySelector('#recap').value; try { await navigator.share({ text: t }); } catch (x) { if (x && x.name !== 'AbortError') copy(t, 'Bilan copié'); } });
