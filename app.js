@@ -88,9 +88,16 @@
 
   // ---------- Compter ----------
   function bag(kind) { const l = L(); return kind === 'ok' ? l.ok : kind === 'off' ? l.off : l.counts; }
+  // fréquence de chaque erreur sur toutes les leçons (sur ce téléphone)
+  function bumpFreq(id) { S.freq = S.freq || {}; S.freq[id] = (S.freq[id] || 0) + 1; }
+  function topFreq(n) {
+    const f = S.freq || {}, ids = Object.keys(f).filter((id) => ERR_BY[id] && !ERR_BY[id].inter && !ERR_BY[id].plus).sort((a, b) => f[b] - f[a]);
+    PRIORITE.forEach((id) => { if (!ids.includes(id) && ERR_BY[id]) ids.push(id); });
+    return ids.slice(0, n).map((id) => ERR_BY[id]);
+  }
   function count(id, kind) {
     const l = L(), b = bag(kind);
-    b[id] = (b[id] || 0) + 1; l.log.push({ id, kind }); if (l.feed) feed({ kind, id }); save();
+    b[id] = (b[id] || 0) + 1; l.log.push({ id, kind }); if (l.feed) feed({ kind, id }); if (kind !== 'ok') bumpFreq(id); save();
     if (navigator.vibrate) navigator.vibrate(kind === 'ok' ? [20, 40, 20] : kind === 'off' ? [30, 60, 30] : 35);
     const e = ERR_BY[id];
     toast(kind === 'ok' ? `✓ ${e.bien}` : `+1 ${e.label}${kind === 'off' ? ' (non travaillé)' : ''}`);
@@ -192,7 +199,7 @@
     const k = kind === 'ok' ? 'ok' : (act ? 'err' : 'off');
     const b = bag(k); b[e.id] = (b[e.id] || 0) + 1;
     const entry = { id: e.id, kind: k, voice: true }; const sit = k !== 'ok' ? (bestPrecision(e, stripSyn(e, txt)) || (['prio', 'cedez'].includes(e.id) ? null : bestPrecision(e, txt))) : null; if (sit) entry.sit = sit;
-    l.log.push(entry); if (l.feed) feed({ kind: k, id: e.id, sit }); save();
+    l.log.push(entry); if (l.feed) feed({ kind: k, id: e.id, sit }); if (k !== 'ok') bumpFreq(e.id); save();
     if (navigator.vibrate) navigator.vibrate(k === 'ok' ? [20, 40, 20] : 35);
     const code = objOf(e) ? ' · ' + cd(objOf(e)) : '';
     if (!quiet) toast(`🎙 ${k === 'ok' ? '✓ ' + e.bien : '+1 ' + e.label}${sit ? ' · ' + sit : ''}${code}`);
@@ -222,10 +229,48 @@
   }
   // Mode micro : la phrase peut contenir plusieurs remarques ; ce qui est douteux est gardé « à trier » en fin de leçon
   // Mode micro : tout ce qui est dit est une erreur ; l'appli choisit la bonne case
+  // Mot-clé seul (« clignotant », « giratoire ») : toutes les erreurs concernées, à cocher
+  const EXTRA_STOP = new Set('ton ta tes ton mon ma attention encore trop bien'.split(' '));
+  function familyCands(words) {
+    const has = (txt, w) => { const t = ' ' + norm(txt) + ' '; return t.includes(' ' + w + ' ') || t.includes(' ' + w + 's ') || t.includes(' ' + w + 'x '); };
+    const out = [];
+    ALL.filter((e) => !e.plus).forEach((e) => {
+      const base = [e.label].concat(SYN[e.id] || [], e.syn || []).join(' ');
+      const precs = (PRECISIONS[e.id] || e.precisions || []).filter((p) => words.every((w) => has(p, w)));
+      const direct = words.every((w) => has(base, w));
+      if (direct || precs.length) out.push({ e, direct, precs });
+    });
+    return out.sort((a, b) => (b.direct - a.direct) || (b.precs.length - a.precs.length)).slice(0, 10);
+  }
+  function multiSheet(raw, cands) {
+    hideSit();
+    const pick = new Map(); // id -> Set(précisions)
+    const bar = document.createElement('div'); bar.className = 'sitbar msheet';
+    const draw = () => {
+      bar.innerHTML = `<div class="row between"><div class="small" style="font-weight:700">« ${esc(raw)} » : coche ce qui s'applique</div><button class="icon-btn" id="sitx" aria-label="Fermer" style="width:40px;height:40px">✕</button></div>
+      <div class="mlist">${cands.map(({ e, precs }) => { const on = pick.has(e.id), ps = pick.get(e.id) || new Set(); const all = PRECISIONS[e.id] || e.precisions || [];
+        const order = precs.concat(all.filter((p) => !precs.includes(p)));
+        return `<div class="mrow ${on ? 'on' : ''}"><button class="mhead" data-me="${e.id}"><span class="box">${on ? '✓' : ''}</span><span>${esc(e.label)}</span>${e.liens.length ? `<i style="background:${COLORS[e.liens[0][0].split('-')[0]]}">${cd(e.liens[0][0])}</i>` : ''}</button>
+          ${order.length ? `<div class="mprec">${order.map((p) => `<button data-mp="${e.id}|${esc(p)}" aria-pressed="${ps.has(p)}" class="${precs.includes(p) ? 'match' : ''}">${esc(p)}</button>`).join('')}</div>` : ''}</div>`; }).join('')}</div>
+      <div class="row" style="gap:8px"><button class="btn btn-light" id="mcancel" style="min-height:48px">Annuler</button><button class="btn btn-primary" id="mok" style="min-height:48px" ${pick.size ? '' : 'disabled'}>Valider${pick.size ? ' (' + [...pick.values()].reduce((t, ps) => t + Math.max(1, ps.size), 0) + ')' : ''}</button></div>`;
+      bar.querySelector('#sitx').onclick = hideSit; bar.querySelector('#mcancel').onclick = hideSit;
+      bar.querySelectorAll('[data-me]').forEach((x) => { x.onclick = () => { const id = x.dataset.me; if (pick.has(id)) pick.delete(id); else pick.set(id, new Set()); draw(); }; });
+      bar.querySelectorAll('[data-mp]').forEach((x) => { x.onclick = () => { const [id, p] = x.dataset.mp.split('|'); const ps = pick.get(id) || new Set(); if (ps.has(p)) ps.delete(p); else ps.add(p); pick.set(id, ps); draw(); }; });
+      bar.querySelector('#mok').onclick = () => {
+        const l = L(); let n = 0;
+        pick.forEach((ps, id) => { const sits = ps.size ? [...ps] : [null]; sits.forEach((sit) => { const e = ERR_BY[id], k = isActive(e) ? 'err' : 'off', b = bag(k); b[id] = (b[id] || 0) + 1; const entry = { id, kind: k, voice: true }; if (sit) entry.sit = sit; l.log.push(entry); if (l.feed) feed({ kind: k, id, sit }); bumpFreq(id); n++; }); });
+        save(); hideSit(); if (navigator.vibrate) navigator.vibrate(35); toast(`+${n} erreur${n > 1 ? 's' : ''}`); vLecon();
+      };
+    };
+    draw(); document.body.appendChild(bar); document.body.classList.add('has-sit');
+  }
   function handleVoiceFree(raw) {
     const l = L(); ensure();
     const r = parseVoice(raw, true);
     if (r.learned) { recordVoice(r.learned, 'err', r.txt); return; }
+    // un ou deux mots seulement : on propose toutes les erreurs concernées
+    const words = r.txt.split(' ').filter((w) => w.length > 2 && !STOPW.has(w) && !EXTRA_STOP.has(w));
+    if (words.length && words.length <= 2 && r.txt.split(' ').length <= 3) { const c = familyCands(words); if (c.length > 0) return multiSheet(raw, c); }
     const [a, b] = r.ranked, got = [];
     if (a && a.s >= 1.5 && (!b || a.s - b.s >= .5 || b.s >= 2)) {
       got.push(a.e);
@@ -463,6 +508,7 @@
 
   // ---------- Écran : leçon en cours ----------
   let cmtDraft = '';
+  let eSearch = '';
   const feedItems = () => { const l = L(); return l.feed && l.feed.length ? l.feed.filter((x) => x.kind === 'exp' || ERR_BY[x.id]) : l.log.filter((x) => ERR_BY[x.id]); };
   // Mode micro : gros boutons rangés par famille d'erreurs
   const FAMILLES = [
@@ -507,8 +553,8 @@
     const lastTxt = last ? (last.kind === 'ok' ? '✓ ' + ERR_BY[last.id].bien : ERR_BY[last.id].label) + (last.sit ? ' · ' + last.sit : '') : '';
     const okBtn = (e, cls) => e.bien && !l.auto ? `<button class="${cls}" data-ok="${e.id}" aria-label="Bien : ${esc(e.bien)}"><span aria-hidden="true">✓</span><b>${l.ok[e.id] || 0}</b></button>` : '';
     const tile = (e) => {
-      const n = l.counts[e.id] || 0;
-      return `<div class="tile2 ${e.elim ? 'elim' : ''} ${hitId === e.id ? 'hit-' + hitKind : ''}">
+      const n = l.counts[e.id] || 0, cc = e.liens.length ? COLORS[e.liens[0][0].split('-')[0]] : '#5A5F6B';
+      return `<div class="tile2 ${e.elim ? 'elim' : ''} ${n ? 'has' : ''} ${hitId === e.id ? 'hit-' + hitKind : ''}" style="--cc:${cc}" data-q="${esc(norm(e.label + ' ' + (SYN[e.id] || []).join(' ')))}">
         <button class="tap-err" data-id="${e.id}"><span class="lab">${esc(e.label)}</span><span class="foot"><span class="ref">${esc(e.liens.length ? cd(e.liens[0][0]) : (e.elim ? 'Éliminatoire' : 'Hors grille'))}</span><span class="cnt ${n ? '' : 'zero'}">${n}</span></span></button>
         ${okBtn(e, 'tap-ok')}</div>`;
     };
@@ -533,11 +579,22 @@
         ${(l.pending || []).length ? `<div class="small" style="color:var(--orange-d);font-weight:700">${l.pending.length} remarque${l.pending.length > 1 ? 's' : ''} à trier dans le bilan</div>` : ''}</div></div>` : ''}
       ${l.auto && !feedItems().length ? '<button id="undo" hidden></button>' : `<div class="undo"><span>${l.auto ? 'Mal compris ? Annule le dernier.' : last ? 'Dernier : ' + esc(lastTxt) : 'Gauche : erreur · Droite : ✓ réussite'}</span><span class="row" style="gap:6px">${!l.auto && last && last.kind === 'err' && !ERR_BY[last.id].plus ? '<button id="sitbtn">Préciser</button>' : ''}<button id="undo" ${last || feedItems().length ? '' : 'disabled'}>Annuler</button></span></div>`}
       ${micMode() ? `<details ${S.openBtns ? 'open' : ''} id="btns"><summary>Boutons (si le micro ne suffit pas)</summary>` : ''}
-      ${l.auto ? `<div class="fams">${FAMILLES.map(([t, ids]) => `<div class="sect">${esc(t)}</div><div class="big small">${ids.map((id) => ERR_BY[id]).filter(Boolean).map(tile).join('')}${t.startsWith('Manœuvres') ? '<div class="tile2 other"><button class="tap-err" id="otherbtn"><span class="lab">Autre erreur…</span><span class="foot"><span class="ref">Les erreurs plus rares</span></span></button></div>' : ''}</div>`).join('')}<div class="sect">Interventions</div><div class="big small">${ALL.filter((e) => e.inter).map(tile).join('')}</div></div>` : `<div class="big">${big.map(tile).join('')}${ALL.filter((e) => e.inter).map(tile).join('')}</div>`}
+      ${l.auto ? `<div class="fams">
+        <div class="famnav"><input id="esearch" class="input" type="search" autocomplete="off" placeholder="🔍 Chercher une erreur…" value="${esc(eSearch)}"><div class="famchips">${['Fréquentes'].concat(FAMILLES.map((f) => f[0].split(' ')[0])).concat(['Interventions']).map((t, i) => `<button data-jump="fam${i}">${esc(t)}</button>`).join('')}</div></div>
+        <div class="famsec" id="fam0"><div class="sect">Mes plus fréquentes</div><div class="big small">${topFreq(6).map(tile).join('')}</div></div>
+        <div class="famsec" id="famq" hidden><div class="sect">Résultats</div><div class="big small">${ALL.filter((e) => !e.plus).map(tile).join('')}</div><div class="small muted" id="enone" hidden>Aucune erreur ne correspond.</div></div>
+        ${FAMILLES.map(([t, ids], fi) => `<div class="famsec" id="fam${fi + 1}"><div class="sect">${esc(t)}</div><div class="big small">${ids.map((id) => ERR_BY[id]).filter(Boolean).map(tile).join('')}${t.startsWith('Manœuvres') ? '<div class="tile2 other"><button class="tap-err" id="otherbtn"><span class="lab">Autre erreur…</span><span class="foot"><span class="ref">Les erreurs plus rares</span></span></button></div>' : ''}</div></div>`).join('')}<div class="famsec" id="fam${FAMILLES.length + 1}"><div class="sect">Interventions</div><div class="big small">${ALL.filter((e) => e.inter).map(tile).join('')}</div></div></div>` : `<div class="big">${big.map(tile).join('')}${ALL.filter((e) => e.inter).map(tile).join('')}</div>`}
       <details ${S.openOthers ? 'open' : ''} id="others" ${l.auto ? 'hidden' : ''}><summary>Autres erreurs et points positifs</summary><div class="stack" style="gap:12px">${rows}</div></details>
       ${micMode() ? '</details>' : ''}`);
     const bm = $app.querySelector('#bigmic'); if (bm) { attachMic(bm); const fm = document.getElementById('mic'); if (fm) fm.remove(); }
     $app.querySelectorAll('[data-rm]').forEach((x) => x.addEventListener('click', () => removeOne(x.dataset.rm)));
+    $app.querySelectorAll('[data-jump]').forEach((x) => x.addEventListener('click', () => { const t = document.getElementById(x.dataset.jump); if (t) window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - ($app.querySelector('.famnav').offsetHeight + 8), behavior: 'smooth' }); }));
+    const es = $app.querySelector('#esearch');
+    if (es) { const apply = () => { eSearch = es.value; const q = norm(es.value); const on = q.length > 0;
+        $app.querySelectorAll('.famsec').forEach((d) => { d.hidden = d.id === 'famq' ? !on : on; });
+        let shown = 0; $app.querySelectorAll('#famq .tile2').forEach((t) => { const ok = on && q.split(' ').every((w) => t.dataset.q.includes(w)); t.hidden = !ok; if (ok) shown++; });
+        const no = $app.querySelector('#enone'); if (no) no.hidden = !on || shown > 0; };
+      es.addEventListener('input', apply); apply(); }
     const ob = $app.querySelector('#otherbtn'); if (ob) ob.addEventListener('click', otherSheet);
     const cf = $app.querySelector('#cmtf');
     if (cf) { const ci = cf.querySelector('#cmtin'); ci.addEventListener('input', () => { cmtDraft = ci.value; });
@@ -701,13 +758,19 @@
     if (a && a.s >= 1.5 && (!b || a.s - b.s >= .5) && objOf(a.e)) return objOf(a.e);
     const th = matchThemes(txt)[0]; return th && th.t.obj[0] ? th.t.obj[0] : null;
   }
+  // sous-compétence évoquée par un commentaire écrit
+  function commentSv(c) {
+    const txt = norm(c), r = parseVoice(c, true), [a, b] = r.ranked;
+    if (a && a.s >= 1.5 && (!b || a.s - b.s >= .5) && objOf(a.e)) return savoirFor(a.e, null);
+    const th = matchThemes(txt)[0]; return th && th.t.obj[0] ? [th.t.obj[0], 1] : null;
+  }
   function toWork(b) {
     const m = new Map();
     byError(b.eAll.concat(b.elLines)).forEach((r) => {
       const sv = []; if (r.sits.size) r.sits.forEach((n, t) => sv.push(savoirFor(r.e, t))); if (!r.sits.size || [...r.sits.values()].reduce((a, c) => a + c, 0) < r.n) sv.push(savoirFor(r.e, null));
-      sv.filter(Boolean).forEach((s, i) => { const o = s[0]; if (!OBJ_BY[o]) return; const x = m.get(o) || { o, n: 0, errs: [], sv: new Set() }; if (i === 0 || !x.errs.some((t) => t.startsWith(lc(r.e.label)))) { x.n += r.n; x.errs.push(lc(r.e.label) + xN(r.n)); } x.sv.add(savoirTxt(s)); m.set(o, x); });
+      sv.filter(Boolean).forEach((s, i) => { const o = s[0]; if (!OBJ_BY[o]) return; const x = m.get(o) || { o, n: 0, errs: [], sv: new Set(), sk: new Set() }; if (i === 0 || !x.errs.some((t) => t.startsWith(lc(r.e.label)))) { x.n += r.n; x.errs.push(lc(r.e.label) + xN(r.n)); } x.sv.add(savoirTxt(s)); x.sk.add(o + ':' + s[1]); m.set(o, x); });
     });
-    (b.l.comments || []).forEach((c) => { const o = commentObj(c); if (!o || !OBJ_BY[o]) return; const x = m.get(o) || { o, n: 0, errs: [], sv: new Set() }; x.n += 1; x.errs.push('« ' + c + ' »'); m.set(o, x); });
+    (b.l.comments || []).forEach((c) => { const sv = commentSv(c); if (!sv || !OBJ_BY[sv[0]]) return; const o = sv[0]; const x = m.get(o) || { o, n: 0, errs: [], sv: new Set(), sk: new Set() }; x.n += 1; x.errs.push('« ' + c + ' »'); x.sv.add(savoirTxt(sv)); x.sk.add(o + ':' + sv[1]); m.set(o, x); });
     return [...m.values()].sort((a, c) => c.n - a.n || OBJ_BY[a.o].idx - OBJ_BY[c.o].idx);
   }
   // Compétences travaillées : celles des erreurs et commentaires, plus celles qui vont presque toujours avec
@@ -716,23 +779,34 @@
     'C2-3': ['C1-5'], 'C2-4': ['C1-8', 'C2-3'], 'C2-5': ['C2-1', 'C2-3', 'C1-8'], 'C2-6': ['C2-2', 'C2-3', 'C1-8'],
     'C2-7': ['C1-9', 'C1-8'], 'C3-2': ['C1-8', 'C3-1'], 'C3-5': ['C1-8', 'C3-1']
   };
+  const keyOk = (k) => { const [o, n] = String(k).split(':'); return !!(OBJ_BY[o] && (n === undefined || OBJ_BY[o].savoirs[+n - 1])); };
+  const sortKeys = (ks) => [...new Set(ks)].filter(keyOk).sort((a, b) => { const [oa, na] = a.split(':'), [ob, nb] = b.split(':'); return OBJ_BY[oa].idx - OBJ_BY[ob].idx || (na || 0) - (nb || 0); });
+  const manual = (arr) => Array.isArray(arr) ? arr : null;
   function suggestedWorked() {
-    const l = L(), set = new Set();
-    l.log.forEach((x) => { const e = ERR_BY[x.id]; if (!e || x.kind === 'ok' || e.plus) return; const s = savoirFor(e, x.sit); if (s && OBJ_BY[s[0]]) set.add(s[0]); });
-    (l.comments || []).forEach((c) => { const o = commentObj(c); if (o && OBJ_BY[o]) set.add(o); });
-    [...set].forEach((o) => (LIEES[o] || []).forEach((r) => set.add(r)));
-    return [...set].sort((a, b) => OBJ_BY[a].idx - OBJ_BY[b].idx);
+    const l = L(), set = [];
+    l.log.forEach((x) => { const e = ERR_BY[x.id]; if (!e || x.kind === 'ok' || e.plus) return; const s = savoirFor(e, x.sit); if (s) set.push(s[0] + ':' + s[1]); });
+    (l.comments || []).forEach((c) => { const s = commentSv(c); if (s) set.push(s[0] + ':' + s[1]); });
+    return sortKeys(set);
   }
-  const nextSel = (b) => { const l = L(), tw = toWork(b || buildBilan()); return (l.nsel || tw.slice(0, 8).map((x) => x.o)).filter((o) => OBJ_BY[o]); };
+  const nextSel = (b) => { const l = L(); return sortKeys(manual(l.nsel2) || toWork(b || buildBilan()).slice(0, 8).flatMap((x) => [...x.sk])); };
   // liste des compétences comme dans Suivi Drive : C1 à C4 dépliables, une case par compétence
   const cpkOpen = new Set();
-  const compPicker = (attr, sel) => Object.keys(REF).map((c) => { const n = OBJ.filter((o) => o.comp === c && sel.includes(o.id)).length;
-    return `<details class="cpk" data-cpk="${attr}-${c}" ${n || cpkOpen.has(attr + '-' + c) ? 'open' : ''}><summary><span class="cbadge2" style="background:${COLORS[c]}">${c}</span> ${esc(REF[c].titre)}${n ? ` <b>(${n})</b>` : ''}</summary>${OBJ.filter((o) => o.comp === c).map((o) => `<button class="cpkrow" data-${attr}="${o.id}" aria-pressed="${sel.includes(o.id)}"><span class="box">${sel.includes(o.id) ? '✓' : ''}</span><span><b>${cd(o.id)}</b> ${esc(o.titre)}</span></button>`).join('')}</details>`; }).join('');
-  const workedSel = () => { const l = L(); return (l.wsel || suggestedWorked()).filter((o) => OBJ_BY[o]).sort((a, b) => OBJ_BY[a].idx - OBJ_BY[b].idx); };
+  const compPicker = (attr, sel) => Object.keys(REF).map((c) => {
+    const n = new Set(sel.filter((k) => k.startsWith(c + '-')).map((k) => k.split(':')[0])).size;
+    return `<details class="cpk" data-cpk="${attr}-${c}" ${n || cpkOpen.has(attr + '-' + c) ? 'open' : ''}><summary><span class="cbadge2" style="background:${COLORS[c]}">${c}</span> ${esc(REF[c].titre)}${n ? ` <b>(${n})</b>` : ''}</summary>${OBJ.filter((o) => o.comp === c).map((o) => {
+      const all = sel.includes(o.id), k = sel.filter((x) => x.startsWith(o.id + ':')).length;
+      return `<div class="cpkobj"><button class="cpkbox" data-${attr}="${o.id}" aria-pressed="${all}" aria-label="Toute la compétence ${cd(o.id)}"><span class="box">${all ? '✓' : ''}</span></button><details class="cpk2" data-cpk="${attr}-${o.id}" ${k || cpkOpen.has(attr + '-' + o.id) ? 'open' : ''}><summary><b>${cd(o.id)}</b> ${esc(o.titre)}${k ? ` <b class="cpkn">(${k})</b>` : ''}</summary>${o.savoirs.map((t, i) => { const key = o.id + ':' + (i + 1), on = sel.includes(key); return `<button class="cpkrow" data-${attr}="${key}" aria-pressed="${on}"><span class="box">${on ? '✓' : ''}</span><span>${esc(t)}</span></button>`; }).join('')}</details></div>`;
+    }).join('')}</details>`; }).join('');
+  const workedSel = () => sortKeys(manual(L().wsel2) || []); // rien de pré-coché : c'est le moniteur qui décide
+  // regroupe par compétence : 'all' si la grande case est cochée, sinon la liste des sous-cases
+  const byObj = (keys) => { const m = new Map(); keys.forEach((k) => { const [o, n] = k.split(':'); if (n === undefined) m.set(o, 'all'); else if (m.get(o) !== 'all') (m.get(o) || m.set(o, []).get(o)).push(+n); }); return m; };
+  // coche/décoche : la grande case remplace le détail, le détail remplace la grande case
+  const toggleKey = (cur, key) => { const [o, n] = key.split(':'); if (cur.includes(key)) return cur.filter((k) => k !== key);
+    return n === undefined ? cur.filter((k) => k.split(':')[0] !== o).concat(key) : cur.filter((k) => k !== o).concat(key); };
   function textPro() {
     const b = buildBilan(), l = b.l, out = [];
     if (l.auto) {
-      const ws = workedSel(); if (ws.length) out.push('Compétences travaillées :', ...ws.map((o) => `- ${cd(o)} ${OBJ_BY[o].titre}`), '');
+      const ws = byObj(workedSel()); if (ws.size) { out.push('Compétences travaillées :'); ws.forEach((ns2, o) => { if (ns2 === 'all') out.push(`- ${cd(o)} ${OBJ_BY[o].titre}`); else ns2.forEach((n) => out.push(`- ${OBJ_BY[o].savoirs[n - 1]}`)); }); out.push(''); }
       const sitT = (t) => lc(t).replace(/\s*\(([^)]*)\)/g, ' $1');
       const fmt = (r) => `${r.sits.size ? r.e.label.replace(/\s*\([^)]*\)$/, '') : r.e.label}${xN(r.n)}${r.sits.size ? ' (' + [...r.sits].map(([t, n]) => sitT(t) + xN(n)).join(', ') + ')' : ''}`;
       const list = byError(b.eAll).map(fmt);
@@ -741,10 +815,10 @@
       if (sev.length) out.push('', 'Interventions / éliminatoires :', ...sev.map((t) => '- ' + t));
       if ((l.comments || []).length) out.push('', 'Commentaires :', ...l.comments.map((c) => '- ' + c));
       if ((l.notes || []).length) out.push('', 'Notes : ' + l.notes.join(' ; '));
-      const tw = toWork(b), ns = nextSel(b), note = (l.plNote || '').trim();
-      if (ns.length || note) {
+      const tw = toWork(b), ns = byObj(nextSel(b)), note = (l.plNote || '').trim();
+      if (ns.size || note) {
         out.push('', 'À travailler prochaine leçon :');
-        ns.forEach((o) => { const x = tw.find((y) => y.o === o); out.push(`- ${cd(o)} ${OBJ_BY[o].titre}${x ? ` (${x.errs.join(', ')})` : ''}`); if (x) (x.sv || new Set()).forEach((t) => out.push(`   · ${t}`)); });
+        ns.forEach((ns2, o) => { if (ns2 === 'all') out.push(`- ${cd(o)} ${OBJ_BY[o].titre}`); else ns2.forEach((n) => out.push(`- ${OBJ_BY[o].savoirs[n - 1]}`)); });
         if (note) out.push('- ' + note);
       }
       return out.join('\n').trim() || 'Aucune erreur relevée.';
@@ -794,13 +868,14 @@
     const pos = positives(b);
     render(`
       <div class="row">${back('#lecon')}<div><h1 style="font-size:24px;font-weight:800">Bilan de leçon</h1><div class="small muted">${l.auto ? 'Relevé d\'erreurs à la voix' : (l.initials ? esc(l.initials) + ' · ' : '') + l.worked.length + ' objectifs travaillés'}</div></div></div>
-      ${l.auto ? (() => { const ws = workedSel(); return `<div class="card stack" style="gap:8px" id="ws-box"><h2>Compétences travaillées</h2><div class="small muted">${l.wsel ? 'Choisies à la main.' : 'Pré-cochées d\'après la leçon.'} Touche pour ajouter ou retirer.</div>
+      ${l.auto ? (() => { const ws = workedSel(); return `<div class="card stack" style="gap:8px" id="ws-box"><h2>Compétences travaillées</h2><div class="small muted">Coche ce que tu as travaillé aujourd'hui : la grande case pour toute la compétence, ou ouvre-la et coche seulement le détail.</div>
+        ${(S.lastNext || []).length && !ws.length ? `<button class="btn btn-light" id="wsprev" style="min-height:44px;font-size:14px">Reprendre ce qui était prévu à la dernière leçon (${byObj(sortKeys(S.lastNext)).size})</button>` : ''}
         ${compPicker('ws', ws)}
-        ${l.wsel ? '<button class="btn btn-light" id="wsreset" style="min-height:44px;font-size:14px">↺ Revenir à la suggestion</button>' : ''}</div>`; })() : ''}
-      ${l.auto ? (() => { const tw = toWork(b), ns = nextSel(b); return `<div class="card stack" style="gap:8px;border:2px solid var(--orange)" id="ns-box"><h2 style="color:var(--orange-d)">À travailler prochaine leçon</h2><div class="small muted">${l.nsel ? 'Choisies à la main.' : 'Pré-cochées d\'après les erreurs, les plus fréquentes d\'abord.'} Touche pour ajouter ou retirer.</div>
+        ${ws.length ? '<button class="btn btn-light" id="wsreset" style="min-height:44px;font-size:14px">Tout décocher</button>' : ''}</div>`; })() : ''}
+      ${l.auto ? (() => { const tw = toWork(b), ns = nextSel(b); return `<div class="card stack" style="gap:8px;border:2px solid var(--orange)" id="ns-box"><h2 style="color:var(--orange-d)">À travailler prochaine leçon</h2><div class="small muted">${l.nsel2 ? 'Choisies à la main.' : 'Pré-cochées d\'après les erreurs.'} Coche la grande case pour toute la compétence, ou ouvre-la et coche seulement le détail.</div>
           ${compPicker('ns', ns)}
-          ${ns.map((o) => { const x = tw.find((y) => y.o === o); return `<div class="res"><div class="h"><span><i class="cbadge2" style="background:${COLORS[o.split('-')[0]]}">${cd(o)}</i> ${esc(OBJ_BY[o].titre)}</span>${x ? `<b>×${x.n}</b>` : ''}</div>${x ? `<div class="s">${esc(x.errs.join(', '))}</div>${[...(x.sv || [])].map((t) => `<div class="s" style="color:var(--ink2)">☐ ${esc(t)}</div>`).join('')}` : '<div class="s">Ajoutée à la main</div>'}</div>`; }).join('') || '<div class="small muted">Aucune compétence choisie.</div>'}
-          ${l.nsel ? '<button class="btn btn-light" id="nsreset" style="min-height:44px;font-size:14px">↺ Revenir à la suggestion</button>' : ''}
+          ${ns.length ? '' : '<div class="small muted">Aucune compétence choisie.</div>'}
+          ${l.nsel2 ? '<button class="btn btn-light" id="nsreset" style="min-height:44px;font-size:14px">↺ Revenir à la suggestion</button>' : ''}
           <label for="pln" class="small muted">Note libre</label><textarea id="pln" class="input" rows="2" style="padding:10px 14px;min-height:64px">${esc(l.plNote)}</textarea></div>`; })() : ''}
       <div class="card stack" style="gap:8px"><h2>Texte pour Suivi Drive</h2><div class="small muted">C'est exactement ce qui sera copié. Touche le texte pour le modifier.${l.recap != null ? ' <b>Modifié à la main : il ne suit plus les changements faits plus haut.</b>' : ''}</div>
         <textarea id="recap" class="input" style="padding:12px 14px;line-height:1.45;font-size:15px;min-height:160px;resize:vertical">${esc(l.recap != null ? l.recap : textPro())}</textarea>
@@ -841,14 +916,15 @@
     }));
     const bi = $app.querySelector('#bini'); if (bi) bi.addEventListener('change', () => { l.initials = bi.value.trim().toUpperCase(); save(); keepScroll = true; vBilan(); });
     $app.querySelectorAll('[data-ws]').forEach((x) => x.addEventListener('click', () => {
-      const o = x.dataset.ws, cur = workedSel(); l.wsel = cur.includes(o) ? cur.filter((y) => y !== o) : cur.concat(o); save(); keepScroll = true; vBilan();
+      l.wsel2 = toggleKey(workedSel(), x.dataset.ws); save(); keepScroll = true; vBilan();
     }));
     $app.querySelectorAll('[data-cpk]').forEach((d) => d.addEventListener('toggle', () => { if (d.open) cpkOpen.add(d.dataset.cpk); else cpkOpen.delete(d.dataset.cpk); }));
     $app.querySelectorAll('[data-ns]').forEach((x) => x.addEventListener('click', () => {
-      const o = x.dataset.ns, cur = nextSel(); l.nsel = cur.includes(o) ? cur.filter((y) => y !== o) : cur.concat(o); save(); keepScroll = true; vBilan();
+      l.nsel2 = toggleKey(nextSel(), x.dataset.ns); save(); keepScroll = true; vBilan();
     }));
-    const nr = $app.querySelector('#nsreset'); if (nr) nr.addEventListener('click', () => { l.nsel = null; save(); keepScroll = true; vBilan(); });
-    const wr = $app.querySelector('#wsreset'); if (wr) wr.addEventListener('click', () => { l.wsel = null; save(); keepScroll = true; vBilan(); });
+    const nr = $app.querySelector('#nsreset'); if (nr) nr.addEventListener('click', () => { l.nsel2 = null; save(); keepScroll = true; vBilan(); });
+    const wr = $app.querySelector('#wsreset'); if (wr) wr.addEventListener('click', () => { l.wsel2 = []; save(); keepScroll = true; vBilan(); });
+    const wp = $app.querySelector('#wsprev'); if (wp) wp.addEventListener('click', () => { l.wsel2 = sortKeys(S.lastNext || []); save(); keepScroll = true; vBilan(); });
     const rc = $app.querySelector('#recap'), fit = () => { rc.style.height = 'auto'; rc.style.height = rc.scrollHeight + 4 + 'px'; };
     fit(); rc.addEventListener('fit', fit); rc.addEventListener('input', () => { l.recap = rc.value; save(); fit(); const r = $app.querySelector('#rcreset'); if (r) r.hidden = false; });
     $app.querySelector('#rcreset').addEventListener('click', () => { l.recap = null; save(); keepScroll = true; vBilan(); });
@@ -868,6 +944,7 @@
     $app.querySelector('#new').addEventListener('click', () => {
       if (!confirm('Remettre à zéro et préparer une nouvelle leçon ?')) return;
       rememberLevels();
+      if (l.auto) { const nx = nextSel(); if (nx.length) S.lastNext = nx; } // « à travailler » gardé pour la leçon suivante
       S.lesson = micMode() ? newAuto() : null; save(); draft = null; go(micMode() ? '#lecon' : '#setup');
     });
   }
