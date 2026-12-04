@@ -292,7 +292,11 @@ window.FICHES = {
   freinage: { titre: "Doser le freinage", url: "https://jppops.github.io/jour-j/fiches/freinage.html", code: "C1.5",
     parts: [["Progressif", ""], ["Dégressif", "#degressif"], ["L’erreur : trop tard", "#tard"], ["S’arrêter en douceur", "#douceur"], ["Freiner à fond : l’ABS", "#abs"]] },
   giratoire: { titre: "Le giratoire du Héron", url: "https://jppops.github.io/jour-j/fiches/giratoire.html", code: "C2.6",
-    parts: [["Choisir mon trajet", ""], ["Ma sortie, ma voie", "#voies"], ["Les pièges", "#pieges"]] }
+    parts: [["Choisir mon trajet", ""], ["Ma sortie, ma voie", "#voies"], ["Les pièges", "#pieges"]] },
+  intersections: { titre: "Intersections et priorités", url: "https://jppops.github.io/jour-j/fiches/intersections.html", code: "C2.5 · C2.4 · C2.1",
+    parts: [["Repérer l’intersection", ""], ["Priorité à droite", "#droite"], ["Le stop", "#stop"], ["Le cédez-le-passage", "#cedez"], ["Tourner à gauche", "#gauche"], ["Le feu orange", "#feu"]] },
+  manoeuvres: { titre: "Créneau, épi, bataille", url: "https://jppops.github.io/jour-j/fiches/manoeuvres.html", code: "C2.7",
+    parts: [["Créneau : se placer", ""], ["Créneau : reculer", "#creneau-recul"], ["Créneau : finir", "#creneau-fin"], ["L’épi", "#epi"], ["La bataille", "#bataille"], ["Regarder partout", "#controles"], ["Au pas, sans à-coups", "#allure"]] }
 };
 window.FICHE_DE = {
   t_vif: "vif", t_chgvoie: "vif",
@@ -306,5 +310,8 @@ window.FICHE_DE = {
   t_volant: "volant", t_traj: "volant#virage", t_regard: "volant#regard", t_virages: "volant#virage", volant: "volant#virage", regard: "volant#regard",
   t_gird: "giratoire", giratoire: "giratoire",
   t_install: "installation", inst: "installation",
-  t_tournerd: "tournerd", t_dosage: "freinage"
+  t_tournerd: "tournerd", t_dosage: "freinage",
+  inter: "intersections", t_detect: "intersections", prio: "intersections#droite", t_priod: "intersections#droite", cedez: "intersections#cedez", stop: "intersections#stop", t_stop: "intersections#stop",
+  priotourne: "intersections#gauche", feu: "intersections#feu",
+  creneau: "manoeuvres", t_creneau: "manoeuvres", epi: "manoeuvres#epi", t_epi: "manoeuvres#epi", bataille: "manoeuvres#bataille", t_bataille: "manoeuvres#bataille"
 };
