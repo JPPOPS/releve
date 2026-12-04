@@ -100,7 +100,7 @@ window.ERREURS = [
   { id: "depass", bien: "Dépassement réussi", label: "Dépassement / rabattement", grille: "chaussee", liens: [["C3-2", 2]] },
 
   { id: "distance", bien: "Distance respectée", label: "Distance avec le véhicule devant", grille: "espaces", liens: [["C3-1", 1]] },
-  { id: "lateral", bien: "Écart latéral respecté", label: "Écart latéral insuffisant (cycliste, piéton)", grille: "espaces", liens: [["C3-1", 2], ["C3-4", 1]] },
+  { id: "lateral", bien: "Écart latéral respecté", label: "Distance latérale insuffisante (véhicule, cycliste, piéton)", grille: "espaces", liens: [["C3-1", 2], ["C3-4", 1]] },
   { id: "stationne", bien: "Distance avec les véhicules stationnés", label: "Distance véhicules en stationnement", grille: "espaces", liens: [["C3-1", 2]] },
   { id: "obstacle", bien: "Distance avec l'obstacle", label: "Distance avec un obstacle", grille: "espaces", liens: [["C3-1", 2]] },
 
@@ -154,7 +154,7 @@ window.PRECISIONS = {
   insertion: ["Vitesse trop faible", "Hésitation / arrêt", "Contrôles oubliés", "Clignotant", "Sortie sans rétro intérieur", "Sortie : freinage mal dosé", "Sortie : ralentit trop tôt", "Bretelle"],
   depass: ["Contrôles oubliés", "Écart latéral", "Rabattement trop tôt", "Visibilité insuffisante", "Vitesse", "Cycliste dépassé", "Croisement difficile"],
   distance: ["En roulant (2 s)", "À l'arrêt (trop près)", "Pluie", "Voie rapide", "File / bouchon"],
-  lateral: ["Cycliste", "Piéton", "Trottinette", "Croisement", "Dépassement"],
+  lateral: ["Véhicule croisé", "Véhicule dépassé", "Camion / bus", "Cycliste", "Piéton", "Trottinette"],
   stationne: ["Rue étroite", "Portière", "Rétro frôlé", "Croisement", "En ligne droite"],
   obstacle: ["Travaux / plots", "Poubelles", "Trottoir / bordure", "Îlot / terre-plein", "Véhicule en double file", "Rue étroite"],
   anticip: ["Feu qui change", "Ralentissement devant", "Piéton qui traverse", "Bus qui démarre", "Intersection", "Panneau vu trop tard", "Bouchon"],
@@ -191,7 +191,7 @@ window.PREC_SAVOIR = {
   placement: { "Après avoir tourné": ["C2-4", 4] },
   distance: { "À l'arrêt (trop près)": ["C3-1", 3] },
   depass: { "Contrôles oubliés": ["C3-2", 3], "Écart latéral": ["C3-1", 2], "Visibilité insuffisante": ["C3-2", 2], "Croisement difficile": ["C3-2", 4] },
-  lateral: { "Croisement": ["C3-1", 2], "Dépassement": ["C3-1", 2] },
+  lateral: { "Véhicule croisé": ["C3-1", 2], "Véhicule dépassé": ["C3-1", 2], "Camion / bus": ["C3-1", 2], "Cycliste": ["C3-4", 1], "Piéton": ["C3-4", 1], "Trottinette": ["C3-4", 1] },
   stationne: { "Croisement": ["C3-2", 4] },
   virage: { "Pas de frein moteur en descente": ["C3-3", 6] },
   accel: { "En montée": ["C3-3", 7], "Insertion": ["C3-5", 6] },

@@ -142,7 +142,7 @@
     placement: ['placement', 'trop a droite', 'trop a gauche', 'au milieu', 'mal place'], voie: ['mauvaise voie', 'choix de voie', 'preselection'],
     tourner: ['placement pour tourner', 'pas au centre', 'tourne large', 'coupe le virage a gauche'], giratoire: ['giratoire', 'rond point', 'rondpoint'],
     insertion: ['insertion', 'insere', 'voie rapide', 'bretelle', 'voie d insertion'], depass: ['depassement', 'depasse', 'rabattement', 'rabat'],
-    distance: ['distance', 'trop pres', 'colle', 'colles', 'coller', 'voiture devant', 'vehicule devant', 'distance de securite'], lateral: ['ecart lateral', 'lateral', 'distance laterale', 'frole', 'frole le cycliste', 'trop pres du cycliste', 'trop pres du velo', 'trop pres du pieton', 'trop pres de la trottinette'], stationne: ['vehicule stationne', 'vehicules stationnes', 'voiture garee', 'voitures garees', 'voiture stationnee', 'voitures stationnees', 'trop pres des voitures', 'voitures en stationnement', 'vehicules en stationnement', 'stationnement', 'en stationnement'], obstacle: ['obstacle', 'obstacles', 'plot', 'plots', 'travaux', 'poubelle', 'poubelles', 'trottoir', 'trop pres du trottoir', 'bordure', 'ilot', 'terre plein', 'double file'],
+    distance: ['distance', 'trop pres', 'colle', 'colles', 'coller', 'voiture devant', 'vehicule devant', 'distance de securite'], lateral: ['ecart lateral', 'lateral', 'distance laterale', 'distance laterale de securite', 'croise trop pres', 'croises trop pres', 'trop pres en croisant', 'depasse trop pres', 'trop pres en depassant', 'trop pres du camion', 'trop pres du bus', 'trop pres de la voiture en face', 'frole', 'frole le cycliste', 'trop pres du cycliste', 'trop pres du velo', 'trop pres du pieton', 'trop pres de la trottinette'], stationne: ['vehicule stationne', 'vehicules stationnes', 'voiture garee', 'voitures garees', 'voiture stationnee', 'voitures stationnees', 'trop pres des voitures', 'voitures en stationnement', 'vehicules en stationnement', 'stationnement', 'en stationnement'], obstacle: ['obstacle', 'obstacles', 'plot', 'plots', 'travaux', 'poubelle', 'poubelles', 'trottoir', 'trop pres du trottoir', 'bordure', 'ilot', 'terre plein', 'double file'],
     anticip: ['anticipation', 'anticipe', 'pas anticipe'], itin: ['direction', 'itineraire', 'gps', 'sortie ratee'],
     inst: ['installation', 'siege', 'ceinture', 'reglage'], iv_volant: ['intervention volant', 'je reprends le volant', 'coup de volant'],
     iv_pedales: ['intervention pedale', 'intervention pedales', 'double commande', 'freine pour lui', 'freine pour elle'], iv_verbale: ['intervention verbale'],
@@ -259,7 +259,7 @@
       const inGrp = grp.indexOf(e.id);
       const label = ws.every((w) => has(e.label, w) || has(e.label, sing(w)));
       const direct = ws.every((w) => has(base, w) || has(base, sing(w)));
-      if (inGrp >= 0 || direct || precs.length) out.push({ e, direct: direct || inGrp >= 0, precs, rank: inGrp >= 0 ? 100 - inGrp : label ? 50 : direct ? 40 : 0 });
+      if (inGrp >= 0 || direct || precs.length) out.push({ e, direct: direct || inGrp >= 0, precs, rank: label && ws.length > 1 ? 200 : inGrp >= 0 ? 100 - inGrp : label ? 50 : direct ? 40 : 0 });
     });
     return out.sort((a, b) => (b.rank - a.rank) || (b.precs.length - a.precs.length)).slice(0, 10);
   }

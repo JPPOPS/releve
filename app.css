@@ -383,3 +383,5 @@ details[open]>summary::after{content:"−"}
 .mprec button{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line2);background:var(--card);font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
 .mprec button.match{border-color:var(--ink);font-weight:800}
 .mprec button[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+/* en-têtes des familles de boutons : rouge, plus lisibles */
+.fams .sect{color:#C62828;font-size:14px;font-weight:800;letter-spacing:.4px;margin:14px 2px 6px}
