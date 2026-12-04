@@ -296,7 +296,11 @@ window.FICHES = {
   intersections: { titre: "Intersections et priorités", url: "https://jppops.github.io/jour-j/fiches/intersections.html", code: "C2.5 · C2.4 · C2.1",
     parts: [["Repérer l’intersection", ""], ["Priorité à droite", "#droite"], ["Le stop", "#stop"], ["Le cédez-le-passage", "#cedez"], ["Tourner à gauche", "#gauche"], ["Le feu orange", "#feu"]] },
   manoeuvres: { titre: "Créneau, épi, bataille", url: "https://jppops.github.io/jour-j/fiches/manoeuvres.html", code: "C2.7",
-    parts: [["Créneau : se placer", ""], ["Créneau : reculer", "#creneau-recul"], ["Créneau : finir", "#creneau-fin"], ["L’épi", "#epi"], ["La bataille", "#bataille"], ["Regarder partout", "#controles"], ["Au pas, sans à-coups", "#allure"]] }
+    parts: [["Créneau : se placer", ""], ["Créneau : reculer", "#creneau-recul"], ["Créneau : finir", "#creneau-fin"], ["L’épi", "#epi"], ["La bataille", "#bataille"], ["Regarder partout", "#controles"], ["Au pas, sans à-coups", "#allure"]] },
+  marchearriere: { titre: "Marche arrière et demi-tour", url: "https://jppops.github.io/jour-j/fiches/marche-arriere.html", code: "C1.9",
+    parts: [["En ligne droite", ""], ["En tournant", "#courbe"], ["Regarder partout", "#controles"], ["Au pas", "#allure"], ["Le demi-tour", "#demi-tour"]] },
+  distances: { titre: "Les distances de sécurité", url: "https://jppops.github.io/jour-j/fiches/distances.html", code: "C3.1",
+    parts: [["2 secondes devant", ""], ["Trop près ?", "#trop-pres"], ["À l’arrêt", "#arret"], ["Sous la pluie", "#pluie"], ["Doubler un cycliste", "#cycliste"], ["Voitures garées", "#stationnes"], ["Un obstacle", "#obstacle"]] }
 };
 window.FICHE_DE = {
   t_vif: "vif", t_chgvoie: "vif",
@@ -313,5 +317,7 @@ window.FICHE_DE = {
   t_tournerd: "tournerd", t_dosage: "freinage",
   inter: "intersections", t_detect: "intersections", prio: "intersections#droite", t_priod: "intersections#droite", cedez: "intersections#cedez", stop: "intersections#stop", t_stop: "intersections#stop",
   priotourne: "intersections#gauche", feu: "intersections#feu",
-  creneau: "manoeuvres", t_creneau: "manoeuvres", epi: "manoeuvres#epi", t_epi: "manoeuvres#epi", bataille: "manoeuvres#bataille", t_bataille: "manoeuvres#bataille"
+  creneau: "manoeuvres", t_creneau: "manoeuvres", epi: "manoeuvres#epi", t_epi: "manoeuvres#epi", bataille: "manoeuvres#bataille", t_bataille: "manoeuvres#bataille",
+  mar: "marchearriere", t_mald: "marchearriere", t_mac: "marchearriere#courbe", t_dt: "marchearriere#demi-tour",
+  distance: "distances", t_dist: "distances", lateral: "distances#cycliste", stationne: "distances#stationnes", obstacle: "distances#obstacle"
 };
