@@ -26,7 +26,17 @@
   try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { S = fresh(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* */ } }
   const L = () => S.lesson;
-  function ensure() { const l = L(); if (!l) return; l.themes = l.themes || {}; l.pl = l.pl || []; if (l.plNote == null) l.plNote = ''; l.levels = l.levels || {}; l.pending = l.pending || []; l.notes = l.notes || []; l.explained = l.explained || {}; l.comments = l.comments || []; l.feed = l.feed || []; l.added = l.added || []; }
+  // anciennes erreurs renommées ou supprimées : on convertit, sinon on retire (évite tout plantage)
+  const RENOMMEES = { rangement: 'creneau' };
+  function cleanLesson(l) {
+    const fix = (id) => (ERR_BY[id] ? id : RENOMMEES[id] && ERR_BY[RENOMMEES[id]] ? RENOMMEES[id] : null);
+    l.log = (l.log || []).map((x) => ({ ...x, id: fix(x.id) })).filter((x) => x.id);
+    if (l.feed) l.feed = l.feed.filter((x) => x.kind === 'exp' || (x.id = fix(x.id)));
+    ['counts', 'ok', 'off'].forEach((k) => { const o = {}; Object.entries(l[k] || {}).forEach(([id, n]) => { const f = fix(id); if (f) o[f] = (o[f] || 0) + n; }); l[k] = o; });
+    if (l.pending) l.pending.forEach((p) => { p.cands = (p.cands || []).map(fix).filter(Boolean); });
+    if (S.freq) Object.keys(S.freq).forEach((id) => { const f = fix(id); if (f !== id) { if (f) S.freq[f] = (S.freq[f] || 0) + S.freq[id]; delete S.freq[id]; } });
+  }
+  function ensure() { const l = L(); if (!l) return; if (!l._clean70) { cleanLesson(l); l._clean70 = true; } l.themes = l.themes || {}; l.pl = l.pl || []; if (l.plNote == null) l.plNote = ''; l.levels = l.levels || {}; l.pending = l.pending || []; l.notes = l.notes || []; l.explained = l.explained || {}; l.comments = l.comments || []; l.feed = l.feed || []; l.added = l.added || []; }
   const newAuto = () => ({ auto: true, initials: '', worked: [], today: [], counts: {}, ok: {}, off: {}, log: [], start: Date.now() });
   const micMode = () => !!(SR && S.voice !== false);
   const TH_BY = Object.fromEntries(THEMES.map((t) => [t.id, t]));
@@ -133,7 +143,7 @@
     embray: ['embrayage', 'l embrayage', 'patinage', 'point de patinage', 'pedale d embrayage', 'lache l embrayage', 'lache trop vite', 'pied sur l embrayage', 'debraye', 'debrayer', 'embraye', 'embrayer'],
     levier: ['levier', 'regarde le levier', 'regarde la boite'], volant: ['volant', 'trajectoire', 'louvoie', 'zigzag', 'tenue des mains', 'mains croisees', 'croise les bras', 'croise les mains', 'une main', 'une seule main', 'lache le volant', 'glisse le volant', 'tourne le volant'],
     regard: ['regard', 'regarde trop pres', 'regardes trop pres', 'regard trop pres', 'regarde pas loin', 'regardes pas loin', 'regarde plus loin', 'regarder plus loin', 'capot', 'devant le capot', 'regarde le capot', 'regardes le capot', 'yeux'], mar: ['marche arriere', 'demi tour'],
-    rangement: ['creneau', 'epi', 'bataille', 'rangement', 'garer'], panneau: ['panneau', 'indice formel', 'marquage', 'sens interdit', 'panneau non vu'],
+    creneau: ['creneau', 'un creneau', 'ton creneau', 'faire un creneau'], epi: ['epi', 'en epi', 'ton epi'], bataille: ['bataille', 'en bataille', 'ta bataille'], panneau: ['panneau', 'indice formel', 'marquage', 'sens interdit', 'panneau non vu'],
     indice: ['indice informel', 'pieton', 'velo', 'trottinette', 'moto', 'bus', 'enfant', 'ballon', 'portiere'],
     inter: ['intersection', 'carrefour'], vite: ['trop vite', 'vite', 'vitesse excessive', 'allure'], lent: ['trop lent', 'lent', 'hesite', 'hesitant', 'hesitation'],
     virage: ['virage', 'courbe'], limit: ['limitation', 'limite', 'km h', 'kilometre heure'], stop: ['stop'],
@@ -241,7 +251,7 @@
     allure: ['vite', 'lent', 'limit', 'anticip'], vite: ['vite', 'limit'], lent: ['lent'],
     priorite: ['prio', 'cedez', 'priotourne', 'stop'], intersection: ['inter', 'prio', 'cedez', 'stop'], carrefour: ['inter', 'prio', 'cedez', 'stop'],
     tourner: ['tourner', 'priotourne', 'cligno', 'angle'], tourne: ['tourner', 'priotourne', 'cligno', 'angle'],
-    manoeuvre: ['mar', 'rangement'], garer: ['rangement', 'stationne'], stationnement: ['rangement', 'stationne'],
+    manoeuvre: ['mar', 'creneau', 'epi', 'bataille'], garer: ['creneau', 'epi', 'bataille', 'stationne'], stationnement: ['creneau', 'epi', 'bataille', 'stationne'], rangement: ['creneau', 'epi', 'bataille'], ranger: ['creneau', 'epi', 'bataille'],
     placement: ['placement', 'tourner', 'voie'], trajectoire: ['volant', 'placement', 'virage'], volant: ['volant', 'iv_volant'], mains: ['volant'],
     demarrage: ['calage', 'embray', 'cote', 'accel'], demarrer: ['calage', 'embray', 'cote'], arret: ['arret', 'stop', 'frein'], arreter: ['arret', 'stop'],
     distance: ['distance', 'lateral', 'stationne', 'obstacle'], securite: ['distance', 'lateral'],
@@ -537,7 +547,7 @@
     ['Regard et contrôles', ['angle', 'retro', 'cligno', 'regard']],
     ['Placement et allure', ['placement', 'vite', 'lent', 'tourner', 'giratoire', 'distance', 'lateral', 'stationne', 'obstacle']],
     ['Priorités et signalisation', ['prio', 'cedez', 'stop', 'feu', 'panneau', 'indice', 'ligne']],
-    ['Manœuvres et installation', ['rangement', 'mar', 'inst']]
+    ['Manœuvres et installation', ['creneau', 'epi', 'bataille', 'mar', 'inst']]
   ];
   // bouton « Autre erreur… » : les erreurs qui n'ont pas de gros bouton
   function otherSheet() {
