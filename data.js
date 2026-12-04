@@ -300,7 +300,9 @@ window.FICHES = {
   marchearriere: { titre: "Marche arrière et demi-tour", url: "https://jppops.github.io/jour-j/fiches/marche-arriere.html", code: "C1.9",
     parts: [["En ligne droite", ""], ["En tournant", "#courbe"], ["Regarder partout", "#controles"], ["Au pas", "#allure"], ["Le demi-tour", "#demi-tour"]] },
   distances: { titre: "Les distances de sécurité", url: "https://jppops.github.io/jour-j/fiches/distances.html", code: "C3.1",
-    parts: [["2 secondes devant", ""], ["Trop près ?", "#trop-pres"], ["À l’arrêt", "#arret"], ["Sous la pluie", "#pluie"], ["Doubler un cycliste", "#cycliste"], ["Voitures garées", "#stationnes"], ["Un obstacle", "#obstacle"]] }
+    parts: [["2 secondes devant", ""], ["Trop près ?", "#trop-pres"], ["À l’arrêt", "#arret"], ["Sous la pluie", "#pluie"], ["Doubler un cycliste", "#cycliste"], ["Voitures garées", "#stationnes"], ["Un obstacle", "#obstacle"]] },
+  placement: { titre: "Bien se placer sur la route", url: "https://jppops.github.io/jour-j/fiches/placement.html", code: "C2.2",
+    parts: [["Ma place dans la voie", ""], ["Mon regard", "#regard"], ["Les virages", "#virage"], ["Tourner à gauche", "#gauche"], ["Choisir sa voie", "#voie"], ["La ligne continue", "#ligne"], ["Les lignes au sol", "#lignes"]] }
 };
 window.FICHE_DE = {
   t_vif: "vif", t_chgvoie: "vif",
@@ -319,5 +321,6 @@ window.FICHE_DE = {
   priotourne: "intersections#gauche", feu: "intersections#feu",
   creneau: "manoeuvres", t_creneau: "manoeuvres", epi: "manoeuvres#epi", t_epi: "manoeuvres#epi", bataille: "manoeuvres#bataille", t_bataille: "manoeuvres#bataille",
   mar: "marchearriere", t_mald: "marchearriere", t_mac: "marchearriere#courbe", t_dt: "marchearriere#demi-tour",
-  distance: "distances", t_dist: "distances", lateral: "distances#cycliste", stationne: "distances#stationnes", obstacle: "distances#obstacle"
+  distance: "distances", t_dist: "distances", lateral: "distances#cycliste", stationne: "distances#stationnes", obstacle: "distances#obstacle",
+  placement: "placement", t_placement: "placement", voie: "placement#voie", ligne: "placement#ligne"
 };
