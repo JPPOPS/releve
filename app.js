@@ -119,7 +119,7 @@
   // Appui maintenu sur le micro, une phrase courte (« angle mort changement de voie », « bien rétro »,
   // « travaillé créneau »). Reconnaissance par mots-clés, sans intelligence artificielle.
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’-]/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const norm = (s) => String(s || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’-]/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   const STOPW = new Set('le la les un une des de du d l a au aux en et ou sur pour par avec sans pas ne non il elle on a fait trop mal tres bon bonne est c ca ce cette son sa ses lui je j me m oublie oubliee oublies'.split(' '));
   const stem = (w) => (w.length > 5 ? w.slice(0, 5) : w.replace(/s$/, ''));
   const toks = (s) => norm(s).split(' ').filter((w) => w.length > 1 && !STOPW.has(w)).map(stem);
@@ -231,16 +231,37 @@
   // Mode micro : tout ce qui est dit est une erreur ; l'appli choisit la bonne case
   // Mot-clé seul (« clignotant », « giratoire ») : toutes les erreurs concernées, à cocher
   const EXTRA_STOP = new Set('ton ta tes ton mon ma attention encore trop bien'.split(' '));
+  // mots courants du moniteur -> familles d'erreurs (en tête de liste)
+  const KEY_GROUPS = {
+    controle: ['angle', 'retro', 'cligno', 'cligno2', 'regard'], vif: ['angle', 'retro', 'cligno', 'cligno2', 'regard'], verification: ['angle', 'retro', 'cligno'],
+    regard: ['regard', 'angle', 'retro'], regarder: ['regard', 'angle', 'retro'],
+    vitesse: ['rapport', 'levier', 'vite', 'lent', 'limit'], boite: ['rapport', 'levier'], rapport: ['rapport', 'levier'],
+    retrograder: ['rapport'], retrogradage: ['rapport'], retrograde: ['rapport'], levier: ['levier', 'rapport'],
+    pedale: ['accel', 'frein', 'embray', 'iv_pedales'], accelerateur: ['accel'], accelerer: ['accel'], gaz: ['accel'], frein: ['frein'], freiner: ['frein'],
+    allure: ['vite', 'lent', 'limit', 'anticip'], vite: ['vite', 'limit'], lent: ['lent'],
+    priorite: ['prio', 'cedez', 'priotourne', 'stop'], intersection: ['inter', 'prio', 'cedez', 'stop'], carrefour: ['inter', 'prio', 'cedez', 'stop'],
+    tourner: ['tourner', 'priotourne', 'cligno', 'angle'], tourne: ['tourner', 'priotourne', 'cligno', 'angle'],
+    manoeuvre: ['mar', 'rangement'], garer: ['rangement', 'stationne'], stationnement: ['rangement', 'stationne'],
+    placement: ['placement', 'tourner', 'voie'], trajectoire: ['volant', 'placement', 'virage'], volant: ['volant', 'iv_volant'], mains: ['volant'],
+    demarrage: ['calage', 'embray', 'cote', 'accel'], demarrer: ['calage', 'embray', 'cote'], arret: ['arret', 'stop', 'frein'], arreter: ['arret', 'stop'],
+    distance: ['distance', 'lateral', 'stationne', 'obstacle'], securite: ['distance', 'lateral'],
+    signalisation: ['panneau', 'feu', 'ligne', 'stop'], indice: ['panneau', 'indice', 'anticip'], intervention: ['iv_volant', 'iv_pedales', 'iv_verbale']
+  };
   function familyCands(words) {
     const has = (txt, w) => { const t = ' ' + norm(txt) + ' '; return t.includes(' ' + w + ' ') || t.includes(' ' + w + 's ') || t.includes(' ' + w + 'x '); };
+    const sing = (w) => w.replace(/(s|x)$/, '');
+    const ws = words.map((w) => (KEY_GROUPS[w] || !KEY_GROUPS[sing(w)] ? w : sing(w))).map((w) => (has(w, w) ? w : w));
+    const grp = []; ws.forEach((w) => (KEY_GROUPS[w] || KEY_GROUPS[sing(w)] || []).forEach((id) => { if (!grp.includes(id)) grp.push(id); }));
     const out = [];
     ALL.filter((e) => !e.plus).forEach((e) => {
       const base = [e.label].concat(SYN[e.id] || [], e.syn || []).join(' ');
-      const precs = (PRECISIONS[e.id] || e.precisions || []).filter((p) => words.every((w) => has(p, w)));
-      const direct = words.every((w) => has(base, w));
-      if (direct || precs.length) out.push({ e, direct, precs });
+      const precs = (PRECISIONS[e.id] || e.precisions || []).filter((p) => ws.every((w) => has(p, w) || has(p, sing(w))));
+      const inGrp = grp.indexOf(e.id);
+      const label = ws.every((w) => has(e.label, w) || has(e.label, sing(w)));
+      const direct = ws.every((w) => has(base, w) || has(base, sing(w)));
+      if (inGrp >= 0 || direct || precs.length) out.push({ e, direct: direct || inGrp >= 0, precs, rank: inGrp >= 0 ? 100 - inGrp : label ? 50 : direct ? 40 : 0 });
     });
-    return out.sort((a, b) => (b.direct - a.direct) || (b.precs.length - a.precs.length)).slice(0, 10);
+    return out.sort((a, b) => (b.rank - a.rank) || (b.precs.length - a.precs.length)).slice(0, 10);
   }
   function multiSheet(raw, cands) {
     hideSit();
