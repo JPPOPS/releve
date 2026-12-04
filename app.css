@@ -385,3 +385,20 @@ details[open]>summary::after{content:"−"}
 .mprec button[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
 /* en-têtes des familles de boutons : rouge, plus lisibles */
 .fams .sect{color:#C62828;font-size:14px;font-weight:800;letter-spacing:.4px;margin:14px 2px 6px}
+/* Modes examen blanc / bilan intermédiaire */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.modes button{min-height:44px;border-radius:12px;border:1px solid var(--line2);background:var(--card);font-weight:700;font-size:14px;color:var(--ink);cursor:pointer}
+.modes button[aria-pressed="true"]{background:#C62828;border-color:#C62828;color:#fff}
+.modeban{background:#FDECEC;color:#8E1B1B;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600;line-height:1.35}
+.exres{border-radius:12px;padding:12px;font-size:18px}
+.exres.ok{background:#E5F4E4;color:#1E6B45}.exres.ko{background:#FDECEC;color:#8E1B1B}
+.exres b{font-size:26px}
+.exrow,.inrow{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px solid var(--line)}
+.exlab{font-weight:700;font-size:14px}
+.exseg{display:flex;gap:4px;flex-wrap:wrap}
+.exseg button{min-width:42px;min-height:40px;border-radius:10px;border:1px solid var(--line2);background:var(--card);font-weight:800;font-size:15px;color:var(--ink);cursor:pointer}
+.exseg button.e{color:#C62828}
+.exseg button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.exseg button.e[aria-pressed="true"]{background:#C62828;border-color:#C62828}
+.exseg.in button{flex:1;font-size:12px;font-weight:700;padding:0 2px}
+.inrow{padding:8px 12px}

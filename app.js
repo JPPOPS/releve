@@ -604,6 +604,7 @@
         <span class="total" aria-label="${total} erreurs, ${totalOk} réussites"><span style="color:var(--orange-d)">✗${total}</span>${l.auto ? '' : ` <span style="color:var(--blue-d)">✓${totalOk}</span>`}</span>
         <a class="btn btn-dark" href="#bilan" style="width:auto;min-height:44px;padding:0 16px;font-size:15px">Bilan</a></div>
       ${l.auto ? '' : tabs('lecon')}
+      ${l.auto ? `<div class="modes"><button data-mode="exam" aria-pressed="${l.mode === 'exam'}">📝 Examen blanc</button><button data-mode="inter" aria-pressed="${l.mode === 'inter'}">📊 Bilan intermédiaire</button></div>${l.mode ? `<div class="modeban">${l.mode === 'exam' ? 'Mode examen blanc : relève les erreurs comme d\'habitude, la grille sur 31 points se remplit dans le Bilan.' : 'Mode bilan intermédiaire : relève les erreurs, puis donne le niveau de chaque compétence dans le Bilan.'}</div>` : ''}` : ''}
       ${micMode() ? `<div class="micbox"><button id="bigmic" aria-label="Appuie et parle"><svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Appuie et parle</span></button>
         <div class="recent">${l.auto ? (() => { const agg = errAgg(); return agg.length ? `<div class="small muted" style="margin-bottom:-2px">${agg.reduce((t, r) => t + r.n, 0)} erreur${agg.reduce((t, r) => t + r.n, 0) > 1 ? 's' : ''} · ✕ retire 1</div>` + agg.map((r) => `<div class="rc err"><span>${esc(r.e.label)}</span><span class="row" style="gap:8px;flex-shrink:0">${objOf(r.e) ? `<i style="background:${COLORS[objOf(r.e).split('-')[0]]}">${cd(objOf(r.e))}</i>` : ''}<b class="rcn">×${r.n}</b><button class="rcx" data-rm="${r.e.id}" aria-label="Retirer une erreur ${esc(r.e.label)}">✕</button></span></div>`).join('') : `<div class="small muted" style="text-align:center;line-height:1.5">Garde le bouton appuyé et dis l'erreur, comme tu la dirais à l'élève : « tu as oublié ton angle mort », « trop vite au giratoire ».<br>Tout ce que tu dis est compté comme une erreur et rangé dans la bonne case.</div>`; })() : feedItems().slice(-5).reverse().map((x) => `<div class="rc ${x.kind}"><span>${x.kind === 'ok' ? '✓ ' + esc(ERR_BY[x.id].bien) : esc(ERR_BY[x.id].label)}</span></div>`).join('')}
         ${l.auto ? `<form id="cmtf" class="cmtf"><input id="cmtin" class="input" autocomplete="off" placeholder="✎ Écrire un commentaire…" value="${esc(cmtDraft)}"><button class="btn btn-dark" type="submit">Ajouter</button></form>${(l.comments || []).length ? `<div class="small muted">${l.comments.length} commentaire${l.comments.length > 1 ? 's' : ''} écrit${l.comments.length > 1 ? 's' : ''} · dans le bilan</div>` : ''}` : ''}
@@ -627,6 +628,7 @@
         const no = $app.querySelector('#enone'); if (no) no.hidden = !on || shown > 0; };
       es.addEventListener('input', apply); apply(); }
     const ob = $app.querySelector('#otherbtn'); if (ob) ob.addEventListener('click', otherSheet);
+    $app.querySelectorAll('[data-mode]').forEach((x) => x.addEventListener('click', () => { const m = x.dataset.mode; l.mode = l.mode === m ? null : m; l.recap = null; save(); toast(l.mode ? (m === 'exam' ? 'Mode examen blanc' : 'Mode bilan intermédiaire') : 'Leçon normale'); vLecon(); }));
     const cf = $app.querySelector('#cmtf');
     if (cf) { const ci = cf.querySelector('#cmtin'); ci.addEventListener('input', () => { cmtDraft = ci.value; });
       cf.addEventListener('submit', (e) => { e.preventDefault(); const t = ci.value.trim(); if (!t) return; ensure(); l.comments.push(t); cmtDraft = ''; save(); toast('✎ Commentaire ajouté'); vLecon(); }); }
@@ -828,6 +830,32 @@
       const all = sel.includes(o.id), k = sel.filter((x) => x.startsWith(o.id + ':')).length;
       return `<div class="cpkobj"><button class="cpkbox" data-${attr}="${o.id}" aria-pressed="${all}" aria-label="Toute la compétence ${cd(o.id)}"><span class="box">${all ? '✓' : ''}</span></button><details class="cpk2" data-cpk="${attr}-${o.id}" ${k || cpkOpen.has(attr + '-' + o.id) ? 'open' : ''}><summary><b>${cd(o.id)}</b> ${esc(o.titre)}${k ? ` <b class="cpkn">(${k})</b>` : ''}</summary>${o.savoirs.map((t, i) => { const key = o.id + ':' + (i + 1), on = sel.includes(key); return `<button class="cpkrow" data-${attr}="${key}" aria-pressed="${on}"><span class="box">${on ? '✓' : ''}</span><span>${esc(t)}</span></button>`; }).join('')}</details></div>`;
     }).join('')}</details>`; }).join('');
+  // ---------- Modes : examen blanc et bilan intermédiaire ----------
+  // Grille de l'épreuve pratique B : 31 points, réussite à 20 sans faute éliminatoire
+  const EXAM = [
+    { k: 'inst', t: 'Installation au poste de conduite', max: 2, g: ['inst'] },
+    { k: 'verif', t: 'Vérifications / questions', max: 3, g: [], manual: true },
+    { k: 'cmd', t: 'Connaître et utiliser les commandes', max: 3, g: ['cmd'] },
+    { k: 'info', t: 'Prendre l\'information', max: 3, g: ['info'] },
+    { k: 'allure', t: 'Adapter son allure', max: 3, g: ['allure'] },
+    { k: 'regl', t: 'Appliquer la réglementation', max: 3, g: ['regl'] },
+    { k: 'comm', t: 'Communiquer avec les autres usagers', max: 3, g: ['comm'] },
+    { k: 'chaussee', t: 'Partager la chaussée', max: 3, g: ['chaussee'] },
+    { k: 'espaces', t: 'Maintenir les espaces de sécurité', max: 3, g: ['espaces'] },
+    { k: 'auto', t: 'Autonomie et conscience du risque', max: 3, g: ['analyse', 'autonome'] },
+    { k: 'court', t: 'Bonus : courtoisie', max: 1, g: [], manual: true },
+    { k: 'eco', t: 'Bonus : conduite économe', max: 1, g: [], manual: true }
+  ];
+  function examErrs(item) { const l = L(); let n = 0, elim = null; l.log.forEach((x) => { const e = ERR_BY[x.id]; if (!e || x.kind === 'ok' || !item.g.includes(e.grille)) return; n++; if (e.elim) elim = e.label; }); return { n, elim }; }
+  function examSuggest(item) { if (item.manual) return item.k === 'verif' ? null : 0; const { n, elim } = examErrs(item); if (elim) return 'E'; return Math.max(0, item.max - (n === 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : item.max)); }
+  const examVal = (item) => { const l = L(); return l.exam && l.exam[item.k] !== undefined ? l.exam[item.k] : examSuggest(item); };
+  function examResult() {
+    const l = L(); let total = 0; const elims = [];
+    EXAM.forEach((it) => { const v = examVal(it); if (v === 'E') { const er = examErrs(it).elim; elims.push(er || it.t); } else total += v || 0; });
+    l.log.forEach((x) => { const e = ERR_BY[x.id]; if (e && e.inter && e.elim && !elims.includes(e.label)) elims.push(e.label); });
+    return { total, elims, ok: total >= 20 && !elims.length, verifMissing: examVal(EXAM[1]) === null };
+  }
+  const INTER_LV = ['Non vu', 'Abordé', 'En cours', 'Acquis'];
   const workedSel = () => sortKeys(manual(L().wsel2) || []); // rien de pré-coché : c'est le moniteur qui décide
   // regroupe par compétence : 'all' si la grande case est cochée, sinon la liste des sous-cases
   const byObj = (keys) => { const m = new Map(); keys.forEach((k) => { const [o, n] = k.split(':'); if (n === undefined) m.set(o, 'all'); else if (m.get(o) !== 'all') (m.get(o) || m.set(o, []).get(o)).push(+n); }); return m; };
@@ -837,6 +865,8 @@
   function textPro() {
     const b = buildBilan(), l = b.l, out = [];
     if (l.auto) {
+      if (l.mode === 'exam') { const r = examResult(); out.push(`Examen blanc : ${r.total}/31 — ${r.ok ? 'FAVORABLE' : 'DÉFAVORABLE'}${r.elims.length ? ' (éliminatoire : ' + r.elims.join(', ') + ')' : !r.ok ? ' (moins de 20 points)' : ''}`); EXAM.forEach((it) => { const v = examVal(it); out.push(`- ${it.t} : ${v === null ? '—' : v}${v === 'E' ? '' : '/' + it.max}`); }); out.push(''); }
+      if (l.mode === 'inter') { const lv = l.inter || {}; const any = INTER_LV.slice().reverse().filter((v) => OBJ.some((o) => lv[o.id] === v)); if (any.length) { out.push('Bilan intermédiaire :'); any.forEach((v) => { out.push(v + ' :'); OBJ.filter((o) => lv[o.id] === v).forEach((o) => out.push(`- ${cd(o.id)} ${o.titre}`)); }); out.push(''); } }
       const ws = byObj(workedSel()); if (ws.size) { out.push('Compétences travaillées :'); ws.forEach((ns2, o) => { if (ns2 === 'all') out.push(`- ${cd(o)} ${OBJ_BY[o].titre}`); else ns2.forEach((n) => out.push(`- ${OBJ_BY[o].savoirs[n - 1]}`)); }); out.push(''); }
       const sitT = (t) => lc(t).replace(/\s*\(([^)]*)\)/g, ' $1');
       const fmt = (r) => `${r.sits.size ? r.e.label.replace(/\s*\([^)]*\)$/, '') : r.e.label}${xN(r.n)}${r.sits.size ? ' (' + [...r.sits].map(([t, n]) => sitT(t) + xN(n)).join(', ') + ')' : ''}`;
@@ -899,6 +929,13 @@
     const pos = positives(b);
     render(`
       <div class="row">${back('#lecon')}<div><h1 style="font-size:24px;font-weight:800">Bilan de leçon</h1><div class="small muted">${l.auto ? 'Relevé d\'erreurs à la voix' : (l.initials ? esc(l.initials) + ' · ' : '') + l.worked.length + ' objectifs travaillés'}</div></div></div>
+      ${l.auto && l.mode === 'exam' ? (() => { const r = examResult(); return `<div class="card stack" style="gap:8px;border:2px solid ${r.ok ? '#2E9E6A' : '#C62828'}" id="ex-box"><h2>Examen blanc</h2>
+        <div class="exres ${r.ok ? 'ok' : 'ko'}"><b>${r.total}/31</b> — ${r.ok ? 'FAVORABLE' : 'DÉFAVORABLE'}${r.elims.length ? '<div class="small">Éliminatoire : ' + esc(r.elims.join(', ')) + '</div>' : !r.ok ? '<div class="small">Il faut 20 points sans faute éliminatoire.</div>' : ''}</div>
+        <div class="small muted">Notes proposées d'après les erreurs relevées. Touche pour corriger.${r.verifMissing ? ' <b>Pense à noter les vérifications.</b>' : ''}</div>
+        ${EXAM.map((it) => { const v = examVal(it), er = examErrs(it); return `<div class="exrow"><div class="exlab">${esc(it.t)}${!it.manual && er.n ? ` <span class="muted">(${er.n} erreur${er.n > 1 ? 's' : ''})</span>` : ''}</div><div class="exseg">${(it.manual ? [] : ['E']).concat([...Array(it.max + 1).keys()]).map((p) => `<button data-ex="${it.k}|${p}" aria-pressed="${String(v) === String(p)}" class="${p === 'E' ? 'e' : ''}">${p}</button>`).join('')}</div></div>`; }).join('')}
+        ${l.exam ? '<button class="btn btn-light" id="exreset" style="min-height:44px;font-size:14px">↺ Revenir aux notes proposées</button>' : ''}</div>`; })() : ''}
+      ${l.auto && l.mode === 'inter' ? (() => { const lv = l.inter || {}, n = Object.keys(lv).length; return `<div class="card stack" style="gap:8px" id="in-box"><h2>Bilan intermédiaire</h2><div class="small muted">Donne le niveau de chaque compétence vue. Celles sans niveau n'apparaissent pas dans le texte.${n ? ' <b>' + n + ' notée' + (n > 1 ? 's' : '') + '.</b>' : ''}</div>
+        ${Object.keys(REF).map((c) => { const k = OBJ.filter((o) => o.comp === c && lv[o.id]).length; return `<details class="cpk" data-cpk="in-${c}" ${k || cpkOpen.has('in-' + c) ? 'open' : ''}><summary><span class="cbadge2" style="background:${COLORS[c]}">${c}</span> ${esc(REF[c].titre)}${k ? ` <b>(${k})</b>` : ''}</summary>${OBJ.filter((o) => o.comp === c).map((o) => { const ne = l.log.filter((x) => ERR_BY[x.id] && x.kind !== 'ok' && (savoirFor(ERR_BY[x.id], x.sit) || [])[0] === o.id).length; return `<div class="inrow"><div class="small"><b>${cd(o.id)}</b> ${esc(o.titre)}${ne ? ` <span style="color:var(--orange-d);font-weight:700">· ${ne} erreur${ne > 1 ? 's' : ''}</span>` : ''}</div><div class="exseg in">${INTER_LV.map((v) => `<button data-in="${o.id}|${v}" aria-pressed="${lv[o.id] === v}">${v}</button>`).join('')}</div></div>`; }).join('')}</details>`; }).join('')}</div>`; })() : ''}
       ${l.auto ? (() => { const ws = workedSel(); return `<div class="card stack" style="gap:8px" id="ws-box"><h2>Compétences travaillées</h2><div class="small muted">Coche ce que tu as travaillé aujourd'hui : la grande case pour toute la compétence, ou ouvre-la et coche seulement le détail.</div>
         ${(S.lastNext || []).length && !ws.length ? `<button class="btn btn-light" id="wsprev" style="min-height:44px;font-size:14px">Reprendre ce qui était prévu à la dernière leçon (${byObj(sortKeys(S.lastNext)).size})</button>` : ''}
         ${compPicker('ws', ws)}
@@ -954,6 +991,9 @@
       l.nsel2 = toggleKey(nextSel(), x.dataset.ns); save(); keepScroll = true; vBilan();
     }));
     const nr = $app.querySelector('#nsreset'); if (nr) nr.addEventListener('click', () => { l.nsel2 = null; save(); keepScroll = true; vBilan(); });
+    $app.querySelectorAll('[data-ex]').forEach((x) => x.addEventListener('click', () => { const [k, p] = x.dataset.ex.split('|'); l.exam = l.exam || {}; l.exam[k] = p === 'E' ? 'E' : +p; save(); keepScroll = true; vBilan(); }));
+    const xr = $app.querySelector('#exreset'); if (xr) xr.addEventListener('click', () => { l.exam = null; save(); keepScroll = true; vBilan(); });
+    $app.querySelectorAll('[data-in]').forEach((x) => x.addEventListener('click', () => { const [o, v] = x.dataset.in.split('|'); l.inter = l.inter || {}; if (l.inter[o] === v) delete l.inter[o]; else l.inter[o] = v; save(); keepScroll = true; vBilan(); }));
     const wr = $app.querySelector('#wsreset'); if (wr) wr.addEventListener('click', () => { l.wsel2 = []; save(); keepScroll = true; vBilan(); });
     const wp = $app.querySelector('#wsprev'); if (wp) wp.addEventListener('click', () => { l.wsel2 = sortKeys(S.lastNext || []); save(); keepScroll = true; vBilan(); });
     const rc = $app.querySelector('#recap'), fit = () => { rc.style.height = 'auto'; rc.style.height = rc.scrollHeight + 4 + 'px'; };
