@@ -875,12 +875,15 @@
     ['présignalisation', 'présignal.'], [NL + 'signalisation', 'signal.'], ['démarrages?', 'Dém'], ['accélérations?', 'accél.'],
     ['embrayages?', 'Emb'], ['stationnements?', 'station.'], ['informations?', 'info'], ['réglementations?', 'régl.'],
     ['franchissements?|franchir', 'franch.'], ['visibilité', 'visi.'],
+    ['rétro(viseur)?s? intérieurs?', 'RI'],
     // symboles (19/12)
     [NL + 'oublié(e)?s?' + NR, '⚠'], [NL + 'non respecté(e)?s?' + NR, '🛑'], ['(?<=(limitation|ligne) )dépassée', '⚠'],
-    [NL + 'interventions?' + NR, 'Interv'], [NL + 'distances?' + NR, 'Dist.'], [NL + 'regarde?' + NR, '👀'],
+    [NL + 'interventions?' + NR, 'Interv'], [NL + 'distances?' + NR, 'Dist.'], [NL + 'regard(e|er)?' + NR, '👀'],
     [NL + '(freinage|freine)' + NR, 'Frein'], [NL + 'placement' + NR, 'Plac.']
   ].map(([r, t]) => [new RegExp(r, 'giu'), t]);
   const abr = (t) => ABR.reduce((x, [r, to]) => x.replace(r, (m) => (/^\p{Lu}/u.test(m) && /^\p{Ll}/u.test(to) ? uc(to) : to)), String(t)).replace(/GIR et (les |un )?GIR/g, 'GIR');
+  // commentaires tapés : « penser au rétroviseur » devient « rétro 👀 », puis mêmes abréviations
+  const abrCom = (t) => uc(abr(String(t).replace(/penser (?:à la |à l['’]|au |aux |à )([\p{L}-]+(?: intérieurs?| extérieurs?)?)/giu, '$1 👀')));
   const abrSv = (t) => uc(abr(String(t).replace(/^((savoir|connaître)\s+(et\s+)?)+/i, '')));
   const compLine = (o, n) => `- ${cd(o)} ${n === 'all' ? abrSv(OBJ_BY[o].titre) : abrSv(OBJ_BY[o].savoirs[n - 1])}`;
   function textPro() {
@@ -901,8 +904,8 @@
       if (list.length) out.push(list.join('. ') + '.');
       const sev = byError(b.elLines).map((r) => fmt(r) + ' (élim. exam)').concat(byError(b.iLines).map(fmt));
       if (sev.length) out.push('Interv : ' + sev.join('. ') + '.');
-      (l.comments || []).forEach((c) => out.push(c));
-      if ((l.notes || []).length) out.push('Notes : ' + l.notes.join(' ; '));
+      (l.comments || []).forEach((c) => out.push(abrCom(c)));
+      if ((l.notes || []).length) out.push('Notes : ' + l.notes.map(abrCom).join(' ; '));
       const ns = byObj(nextSel(b)), note = (l.plNote || '').trim();
       const poItems = items(ns);
       if (note) poItems.push(court(note));
