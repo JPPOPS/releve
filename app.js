@@ -862,41 +862,58 @@
   // coche/décoche : la grande case remplace le détail, le détail remplace la grande case
   const toggleKey = (cur, key) => { const [o, n] = key.split(':'); if (cur.includes(key)) return cur.filter((k) => k !== key);
     return n === undefined ? cur.filter((k) => k.split(':')[0] !== o).concat(key) : cur.filter((k) => k !== o).concat(key); };
+  // Abréviations du texte pour Suivi Drive (choisies par Jonathan le 19/12/2026). Le texte pour l'élève et l'écran ne changent pas.
+  const NL = '(?<!\\p{L})', NR = '(?!\\p{L})';
+  const ABR = [
+    ['carrefours? à sens giratoire|ronds?-points?|giratoires?', 'GIR'], ['marches? arrières?', 'M.AR'], ['demi-tours?', 'DT'],
+    ['créneau droit', 'CRD'], ['créneau gauche', 'CRG'], [NL + 'épis?' + NR, 'EPI'], [NL + 'batailles?' + NR, 'BAT'],
+    ['tourne-à-droite', 'TàD'], ['tourne-à-gauche', 'TàG'], ['voies? rapides?', 'VR'], ['changements? de voies?', 'chgt voie'],
+    ['distances? de sécurité', 'DS'], ['passages? piétons?', 'PP'], ['cédez-le-passage', 'CDP'], ['usagers vulnérables', 'UV'],
+    [NL + 'boîtes?( de vitesses?)?' + NR, 'BV'], ['angles? morts?', 'AM'], ['rétroviseurs?|' + NL + 'rétros' + NR, 'rétro'],
+    ['véhicules?', 'véh.'], ['trajectoires?', 'traj.'], ['priorités?', 'prio'], ['clignotants?', 'Cli'], ['intersections?', 'intersec.'],
+    ['manœuvres?', 'manœ.'], ['dépassements?', 'dépass.'], ['circulation', 'circu.'], ['agglomérations?', 'agglo'],
+    ['présignalisation', 'présignal.'], [NL + 'signalisation', 'signal.'], ['démarrages?', 'Dém'], ['accélérations?', 'accél.'],
+    ['embrayages?', 'Emb'], ['stationnements?', 'station.'], ['informations?', 'info'], ['réglementations?', 'régl.'],
+    ['franchissements?|franchir', 'franch.'], ['visibilité', 'visi.']
+  ].map(([r, t]) => [new RegExp(r, 'giu'), t]);
+  const abr = (t) => ABR.reduce((x, [r, to]) => x.replace(r, (m) => (/^\p{Lu}/u.test(m) && /^\p{Ll}/u.test(to) ? uc(to) : to)), String(t)).replace(/GIR et (les |un )?GIR/g, 'GIR');
+  const abrSv = (t) => uc(abr(String(t).replace(/^((savoir|connaître)\s+(et\s+)?)+/i, '')));
+  const compLine = (o, n) => `- ${cd(o)} ${n === 'all' ? abrSv(OBJ_BY[o].titre) : abrSv(OBJ_BY[o].savoirs[n - 1])}`;
   function textPro() {
     const b = buildBilan(), l = b.l, out = [];
     if (l.auto) {
-      if (l.mode === 'exam') { const r = examResult(); out.push(`Examen blanc : ${r.total}/31 — ${r.ok ? 'FAVORABLE' : 'DÉFAVORABLE'}${r.elims.length ? ' (éliminatoire : ' + r.elims.join(', ') + ')' : !r.ok ? ' (moins de 20 points)' : ''}`); EXAM.forEach((it) => { const v = examVal(it); out.push(`- ${it.t} : ${v === null ? '—' : v}${v === 'E' ? '' : '/' + it.max}`); }); out.push(''); }
-      if (l.mode === 'inter') { const lv = l.inter || {}; const any = INTER_LV.slice().reverse().filter((v) => OBJ.some((o) => lv[o.id] === v)); if (any.length) { out.push('Bilan intermédiaire :'); any.forEach((v) => { out.push(v + ' :'); OBJ.filter((o) => lv[o.id] === v).forEach((o) => out.push(`- ${cd(o.id)} ${o.titre}`)); }); out.push(''); } }
-      const ws = byObj(workedSel()); if (ws.size) { out.push('Compétences travaillées :'); ws.forEach((ns2, o) => { if (ns2 === 'all') out.push(`- ${cd(o)} ${OBJ_BY[o].titre}`); else ns2.forEach((n) => out.push(`- ${OBJ_BY[o].savoirs[n - 1]}`)); }); out.push(''); }
+      if (l.mode === 'exam') { const r = examResult(); out.push(`Examen blanc : ${r.total}/31 — ${r.ok ? 'FAVORABLE' : 'DÉFAVORABLE'}${r.elims.length ? ' (éliminatoire : ' + r.elims.join(', ') + ')' : !r.ok ? ' (moins de 20 points)' : ''}`); EXAM.forEach((it) => { const v = examVal(it); out.push(`- ${abr(it.t)} : ${v === null ? '—' : v}${v === 'E' ? '' : '/' + it.max}`); }); out.push(''); }
+      if (l.mode === 'inter') { const lv = l.inter || {}; const any = INTER_LV.slice().reverse().filter((v) => OBJ.some((o) => lv[o.id] === v)); if (any.length) { out.push('Bilan intermédiaire :'); any.forEach((v) => { out.push(v + ' :'); OBJ.filter((o) => lv[o.id] === v).forEach((o) => out.push(compLine(o.id, 'all'))); }); out.push(''); } }
+      const ws = byObj(workedSel()); if (ws.size) { out.push('Obj. du Jour :'); ws.forEach((ns2, o) => { if (ns2 === 'all') out.push(compLine(o, 'all')); else ns2.forEach((n) => out.push(compLine(o, n))); }); out.push(''); }
       const sitT = (t) => lc(t).replace(/\s*\(([^)]*)\)/g, ' $1');
       const fmt = (r) => `${r.sits.size ? r.e.label.replace(/\s*\([^)]*\)$/, '') : r.e.label}${xN(r.n)}${r.sits.size ? ' (' + [...r.sits].map(([t, n]) => sitT(t) + xN(n)).join(', ') + ')' : ''}`;
-      const list = byError(b.eAll).map(fmt);
+      const list = byError(b.eAll).map((r) => abr(fmt(r)));
       if (list.length) out.push('Erreurs :', ...list.map((t) => '- ' + t));
-      const sev = byError(b.elLines).map((r) => fmt(r) + ' — éliminatoire à l\'examen').concat(byError(b.iLines).map(fmt));
-      if (sev.length) out.push('', 'Interventions / éliminatoires :', ...sev.map((t) => '- ' + t));
+      const sev = byError(b.elLines).map((r) => abr(fmt(r)) + ' — élim. exam').concat(byError(b.iLines).map((r) => abr(fmt(r))));
+      if (sev.length) out.push('', 'Interv :', ...sev.map((t) => '- ' + t));
       if ((l.comments || []).length) out.push('', 'Commentaires :', ...l.comments.map((c) => '- ' + c));
       if ((l.notes || []).length) out.push('', 'Notes : ' + l.notes.join(' ; '));
       const tw = toWork(b), ns = byObj(nextSel(b)), note = (l.plNote || '').trim();
       if (ns.size || note) {
-        out.push('', 'À travailler prochaine leçon :');
-        ns.forEach((ns2, o) => { if (ns2 === 'all') out.push(`- ${cd(o)} ${OBJ_BY[o].titre}`); else ns2.forEach((n) => out.push(`- ${OBJ_BY[o].savoirs[n - 1]}`)); });
+        out.push('', 'PO :');
+        ns.forEach((ns2, o) => { if (ns2 === 'all') out.push(compLine(o, 'all')); else ns2.forEach((n) => out.push(compLine(o, n))); });
         if (note) out.push('- ' + note);
       }
       return out.join('\n').trim() || 'Aucune erreur relevée.';
     }
-    b.worked.forEach((t) => out.push(`${l.themes[t.id].kind} ${themeText(t, l.themes[t.id])}`));
-    if (l.auto && b.check.length) { if (out.length) out.push(''); out.push('Compétences :', ...b.check.map(([o, set]) => `${cd(o)} ${OBJ_BY[o].titre} : ${[...set][0]}`)); }
-    const sec = (title, arr) => { if (arr.length) { if (out.length) out.push(''); out.push(title, ...arr.map((r) => r.txt)); } };
+    b.worked.forEach((t) => out.push(abr(`${l.themes[t.id].kind} ${themeText(t, l.themes[t.id])}`)));
+    if (l.auto && b.check.length) { if (out.length) out.push(''); out.push('Compétences :', ...b.check.map(([o, set]) => `${cd(o)} ${abrSv(OBJ_BY[o].titre)} : ${[...set][0]}`)); }
+    const sec = (title, arr) => { if (arr.length) { if (out.length) out.push(''); out.push(title, ...arr.map((r) => abr(r.txt))); } };
     sec('À travailler :', b.cours);
     sec('Rechutes (compétences acquises) :', b.rechute);
-    sec('Interventions et éliminatoires :', b.elLines.map((r) => ({ txt: r.txt + ' (éliminatoire à l\'examen)' })).concat(b.iLines));
-    if (b.decouv.length) out.push('', 'En découverte (normal à ce stade) : ' + b.decouv.map((r) => lc(r.txt)).join(', '));
-    if (b.later.length) out.push('', 'Repéré, pas encore vu : ' + b.later.map((r) => lc(r.txt)).join(', '));
+    sec('Interv :', b.elLines.map((r) => ({ txt: r.txt + ' (élim. exam)' })).concat(b.iLines));
+    if (b.decouv.length) out.push('', 'En découverte (normal à ce stade) : ' + b.decouv.map((r) => lc(abr(r.txt))).join(', '));
+    if (b.later.length) out.push('', 'Repéré, pas encore vu : ' + b.later.map((r) => lc(abr(r.txt))).join(', '));
     const pos = positives(b);
-    if (pos.length) out.push('', 'Points positifs : ' + pos.join(', '));
+    if (pos.length) out.push('', 'Points positifs : ' + pos.map(abr).join(', '));
     if ((l.notes || []).length) out.push('', 'Notes : ' + l.notes.join(' ; '));
-    const pl = plText(l);
-    if (pl) out.push('', 'Prochaine leçon : ' + pl);
+    const pl = l.pl.map((id) => TH_BY[id] && abr(TH_BY[id].label)).filter(Boolean).concat(l.plNote.trim() ? [l.plNote.trim()] : []).join(' / ');
+    if (pl) out.push('', 'PO : ' + pl);
     return out.join('\n').trim() || 'Rien de noté pour cette leçon.';
   }
   function textEleve() {
