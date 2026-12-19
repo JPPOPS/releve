@@ -899,6 +899,16 @@
   }
   const interSeen = (it) => it.tj || touched().concat(workedSel().map((k) => k.split(':')[0])).some((o) => it.o.includes(o));
   function interSuggest(it) { const { n, elim } = interErrs(it); if (elim || n >= 2) return IN_EC; return n || interSeen(it) ? IN_AC : ''; }
+  // Volume d'heures proposé (règle validée par Jonathan le 19/12/2026, aucun barème officiel) :
+  // par ligne « En cours » 2 h (intermédiaire) ou 1 h (final), +1 h si 4 erreurs ou plus ; +2 h par erreur éliminatoire.
+  function hoursProp() {
+    const per = L().mode === 'final' ? 1 : 2, parts = []; let h = 0;
+    BL().rows.forEach((it) => { if (interVal(it) !== IN_EC) return; const n = interErrs(it).n, x = per + (n >= 4 ? 1 : 0); h += x; parts.push(`${it.c}${n ? ' ' + n + ' err.' : ''} → ${x} h`); });
+    const el = {}; L().log.forEach((x) => { const e = ERR_BY[x.id]; if (e && e.elim && x.kind !== 'ok') el[e.label] = (el[e.label] || 0) + 1; });
+    Object.entries(el).forEach(([t, n]) => { h += 2 * n; parts.push(`${abr(t)} élim.${n > 1 ? ' ×' + n : ''} → ${2 * n} h`); });
+    return { h, why: parts.length ? parts.join(' ; ') : 'tout acquis, prêt pour l\'examen' };
+  }
+  const hoursVal = () => (L().interH != null ? L().interH : hoursProp().h);
   const manKey = () => (L().mode === 'final' ? 'final2' : 'inter2');
   const interVal = (it) => { const m = L()[manKey()]; return m && m[it.k] !== undefined ? m[it.k] : interSuggest(it); };
   const workedSel = () => sortKeys(manual(L().wsel2) || []); // rien de pré-coché : c'est le moniteur qui décide
@@ -937,7 +947,7 @@
     const b = buildBilan(), l = b.l, out = [];
     if (l.auto) {
       if (l.mode === 'exam') { const r = examResult(); out.push(`Examen blanc : ${r.total}/31 — ${r.ok ? 'FAVORABLE' : 'DÉFAVORABLE'}${r.elims.length ? ' (éliminatoire : ' + r.elims.join(', ') + ')' : !r.ok ? ' (moins de 20 points)' : ''}`); EXAM.forEach((it) => { const v = examVal(it); out.push(`- ${abr(it.t)} : ${v === null ? '—' : v}${v === 'E' ? '' : '/' + it.max}`); }); out.push(''); }
-      if (BIL[l.mode]) { const rows = BL().rows.filter((it) => interVal(it)); if (rows.length || l.interH) { out.push(BL().titre + (l.interH ? ' (' + l.interH + ' h)' : '') + ' :'); IN2.forEach((v) => { const r = rows.filter((it) => interVal(it) === v); if (r.length) out.push(v + ' : ' + r.map((it) => it.c).join(' / ')); }); out.push(''); } }
+      if (BIL[l.mode]) { const rows = BL().rows.filter((it) => interVal(it)); if (rows.length || l.interH != null) { out.push(BL().titre + ' :'); IN2.forEach((v) => { const r = rows.filter((it) => interVal(it) === v); if (r.length) out.push(v + ' : ' + r.map((it) => it.c).join(' / ')); }); const hp = hoursProp(), hv = hoursVal(); out.push(`Volume ${hv} h${hv !== hp.h ? ' (proposé ' + hp.h + ' h)' : ''} : ${hp.why}`); out.push(''); } }
       // Format court (19/12) : Suivi Drive affiche déjà les compétences cochées, donc les codes seuls suffisent
       // Obj et Po : code + intitulé abrégé sans petits mots ; une ligne vide entre Obj, erreurs et Po (19/12)
       const court = (t) => uc(abr(t).replace(new RegExp(NL + "(le|la|les|un|une|des|de|du|à|au|aux|en) ", 'giu'), '').replace(/(?<!\p{L})[ld]['’]/giu, '').replace(/\s{2,}/g, ' ').trim());
@@ -1011,8 +1021,9 @@
         ${l.exam ? '<button class="btn btn-light" id="exreset" style="min-height:44px;font-size:14px">↺ Revenir aux notes proposées</button>' : ''}</div>`; })() : ''}
       ${l.auto && BIL[l.mode] ? `<div class="card stack" style="gap:8px" id="in-box"><h2>${BL().titre}</h2><div class="small muted">Comme dans Suivi Drive. Niveaux proposés d'après les erreurs : 0 ou 1 erreur = acquis, 2 ou plus (ou une éliminatoire) = en cours. Ligne pas vue = vide. Touche pour corriger.</div>
         ${BL().rows.map((it) => { const v = interVal(it), er = interErrs(it); return `${it.g ? `<div class="ingrp">${esc(it.g)}</div>` : ''}<div class="inrow"><div class="small">${esc(it.t)}${it.e ? '' : ` <span class="muted">(${it.o.map(cd).join(', ')})</span>`}${er.n ? ` <span style="color:var(--orange-d);font-weight:700">· ${er.n} erreur${er.n > 1 ? 's' : ''}</span>` : ''}${er.elim ? ' <b style="color:#C62828">· éliminatoire</b>' : ''}</div><div class="exseg in2">${IN2.map((x) => `<button data-in2="${it.k}|${x}" aria-pressed="${v === x}" class="${x === IN_AC ? 'ac' : 'ec'}">${x}</button>`).join('')}</div></div>`; }).join('')}
-        <div class="row" style="gap:8px;align-items:center"><label for="inh" class="small" style="font-weight:700">Volume d'heures</label><input id="inh" class="input" type="number" inputmode="numeric" min="0" max="99" value="${esc(l.interH || '')}" style="min-height:44px;width:90px"><span class="small">h</span></div>
-        ${l[manKey()] ? '<button class="btn btn-light" id="inreset" style="min-height:44px;font-size:14px">↺ Revenir aux niveaux proposés</button>' : ''}</div>` : ''}
+        <div class="row" style="gap:8px;align-items:center"><label for="inh" class="small" style="font-weight:700">Volume d'heures</label><input id="inh" class="input" type="number" inputmode="numeric" min="0" max="199" value="${hoursVal()}" style="min-height:44px;width:90px"><span class="small">h</span></div>
+        <div class="small muted">${l.interH != null && l.interH !== hoursProp().h ? '<b>Modifié à la main.</b> ' : ''}Proposé ${hoursProp().h} h : ${esc(hoursProp().why)}</div>
+        ${l[manKey()] || l.interH != null ? '<button class="btn btn-light" id="inreset" style="min-height:44px;font-size:14px">↺ Revenir aux niveaux proposés</button>' : ''}</div>` : ''}
       ${l.auto ? (() => { const ws = workedSel(); return `<div class="card stack" style="gap:8px" id="ws-box"><h2>Compétences travaillées</h2><div class="small muted">Coche ce que tu as travaillé aujourd'hui : la grande case pour toute la compétence, ou ouvre-la et coche seulement le détail.</div>
         ${(S.lastNext || []).length && !ws.length ? `<button class="btn btn-light" id="wsprev" style="min-height:44px;font-size:14px">Reprendre ce qui était prévu à la dernière leçon (${byObj(sortKeys(S.lastNext)).size})</button>` : ''}
         ${compPicker('ws', ws)}
@@ -1071,8 +1082,8 @@
     $app.querySelectorAll('[data-ex]').forEach((x) => x.addEventListener('click', () => { const [k, p] = x.dataset.ex.split('|'); l.exam = l.exam || {}; l.exam[k] = p === 'E' ? 'E' : +p; save(); keepScroll = true; vBilan(); }));
     const xr = $app.querySelector('#exreset'); if (xr) xr.addEventListener('click', () => { l.exam = null; save(); keepScroll = true; vBilan(); });
     $app.querySelectorAll('[data-in2]').forEach((x) => x.addEventListener('click', () => { const [k, v] = x.dataset.in2.split('|'); const it = BL().rows.find((y) => y.k === k), mk = manKey(); l[mk] = l[mk] || {}; l[mk][k] = interVal(it) === v ? '' : v; save(); keepScroll = true; vBilan(); }));
-    const ir = $app.querySelector('#inreset'); if (ir) ir.addEventListener('click', () => { l[manKey()] = null; save(); keepScroll = true; vBilan(); });
-    const ih = $app.querySelector('#inh'); if (ih) ih.addEventListener('change', () => { const n = parseInt(ih.value, 10); l.interH = n > 0 ? n : null; save(); keepScroll = true; vBilan(); });
+    const ir = $app.querySelector('#inreset'); if (ir) ir.addEventListener('click', () => { l[manKey()] = null; l.interH = null; save(); keepScroll = true; vBilan(); });
+    const ih = $app.querySelector('#inh'); if (ih) ih.addEventListener('change', () => { const n = parseInt(ih.value, 10); l.interH = n >= 0 && n !== hoursProp().h ? n : null; save(); keepScroll = true; vBilan(); });
     const wr = $app.querySelector('#wsreset'); if (wr) wr.addEventListener('click', () => { l.wsel2 = []; save(); keepScroll = true; vBilan(); });
     const wp = $app.querySelector('#wsprev'); if (wp) wp.addEventListener('click', () => { l.wsel2 = sortKeys(S.lastNext || []); save(); keepScroll = true; vBilan(); });
     const rc = $app.querySelector('#recap'), fit = () => { rc.style.height = 'auto'; rc.style.height = rc.scrollHeight + 4 + 'px'; };
