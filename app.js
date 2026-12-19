@@ -884,21 +884,20 @@
     if (l.auto) {
       if (l.mode === 'exam') { const r = examResult(); out.push(`Examen blanc : ${r.total}/31 — ${r.ok ? 'FAVORABLE' : 'DÉFAVORABLE'}${r.elims.length ? ' (éliminatoire : ' + r.elims.join(', ') + ')' : !r.ok ? ' (moins de 20 points)' : ''}`); EXAM.forEach((it) => { const v = examVal(it); out.push(`- ${abr(it.t)} : ${v === null ? '—' : v}${v === 'E' ? '' : '/' + it.max}`); }); out.push(''); }
       if (l.mode === 'inter') { const lv = l.inter || {}; const any = INTER_LV.slice().reverse().filter((v) => OBJ.some((o) => lv[o.id] === v)); if (any.length) { out.push('Bilan intermédiaire :'); any.forEach((v) => { out.push(v + ' :'); OBJ.filter((o) => lv[o.id] === v).forEach((o) => out.push(compLine(o.id, 'all'))); }); out.push(''); } }
-      const ws = byObj(workedSel()); if (ws.size) { out.push('Obj. du Jour :'); ws.forEach((ns2, o) => { if (ns2 === 'all') out.push(compLine(o, 'all')); else ns2.forEach((n) => out.push(compLine(o, n))); }); out.push(''); }
+      // Format court (19/12) : Suivi Drive affiche déjà les compétences cochées, donc les codes seuls suffisent
+      const codes = (m) => [...m.keys()].map(cd).join(', ');
+      const ws = byObj(workedSel()); if (ws.size) out.push('Obj : ' + codes(ws));
       const sitT = (t) => lc(t).replace(/\s*\(([^)]*)\)/g, ' $1');
-      const fmt = (r) => `${r.sits.size ? r.e.label.replace(/\s*\([^)]*\)$/, '') : r.e.label}${xN(r.n)}${r.sits.size ? ' (' + [...r.sits].map(([t, n]) => sitT(t) + xN(n)).join(', ') + ')' : ''}`;
-      const list = byError(b.eAll).map((r) => abr(fmt(r)));
-      if (list.length) out.push('Erreurs :', ...list.map((t) => '- ' + t));
-      const sev = byError(b.elLines).map((r) => abr(fmt(r)) + ' — élim. exam').concat(byError(b.iLines).map((r) => abr(fmt(r))));
-      if (sev.length) out.push('', 'Interv :', ...sev.map((t) => '- ' + t));
-      if ((l.comments || []).length) out.push('', 'Commentaires :', ...l.comments.map((c) => '- ' + c));
-      if ((l.notes || []).length) out.push('', 'Notes : ' + l.notes.join(' ; '));
-      const tw = toWork(b), ns = byObj(nextSel(b)), note = (l.plNote || '').trim();
-      if (ns.size || note) {
-        out.push('', 'PO :');
-        ns.forEach((ns2, o) => { if (ns2 === 'all') out.push(compLine(o, 'all')); else ns2.forEach((n) => out.push(compLine(o, n))); });
-        if (note) out.push('- ' + note);
-      }
+      const fmt = (r) => { const lab = abr(r.sits.size ? r.e.label.replace(/\s*\([^)]*\)$/, '') : r.e.label), sits = [...r.sits].filter(([t]) => lc(abr(sitT(t))) !== lc(lab));
+        return `${lab}${xN(r.n)}${sits.length ? ' (' + sits.map(([t, n]) => abr(sitT(t)) + xN(n)).join(', ') + ')' : ''}`; };
+      const list = byError(b.eAll).map(fmt);
+      if (list.length) out.push(list.join('. ') + '.');
+      const sev = byError(b.elLines).map((r) => fmt(r) + ' (élim. exam)').concat(byError(b.iLines).map(fmt));
+      if (sev.length) out.push('Interv : ' + sev.join('. ') + '.');
+      (l.comments || []).forEach((c) => out.push(c));
+      if ((l.notes || []).length) out.push('Notes : ' + l.notes.join(' ; '));
+      const ns = byObj(nextSel(b)), note = (l.plNote || '').trim();
+      if (ns.size || note) out.push('Po : ' + [ns.size ? codes(ns) : '', note].filter(Boolean).join(', '));
       return out.join('\n').trim() || 'Aucune erreur relevée.';
     }
     b.worked.forEach((t) => out.push(abr(`${l.themes[t.id].kind} ${themeText(t, l.themes[t.id])}`)));
