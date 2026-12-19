@@ -305,13 +305,27 @@ window.FICHES = {
     parts: [["Entrer en ville", ""], ["Sans panneau", "#sans-panneau"], ["Les virages", "#virage"], ["Je ne vois pas loin", "#visibilite"], ["École, piétons", "#ecole"], ["Trop lent ?", "#trop-lent"], ["Pluie et brouillard", "#pluie"]] },
   signalisation: { titre: "Panneaux et indices", url: "https://jppops.github.io/jour-j/fiches/signalisation.html", code: "C2.1",
     parts: [["Un panneau annonce", ""], ["Les formes", "#formes"], ["Un ballon", "#ballon"], ["Un bus", "#bus"], ["Voiture garée", "#garee"], ["Le feu", "#feu"]] },
+  tournerg: { titre: "Tourner à gauche", url: "https://jppops.github.io/jour-j/fiches/tourner-gauche.html", code: "C2.4",
+    parts: [["Se préparer", ""], ["Ceux d’en face", "#attendre"], ["Les piétons", "#pietons"], ["Ne pas couper", "#couper"], ["Sens unique", "#sens-unique"]] },
+  croiserdep: { titre: "Croiser et dépasser", url: "https://jppops.github.io/jour-j/fiches/croiser-depasser.html", code: "C3.2",
+    parts: [["Route étroite", ""], ["Est-ce que je peux ?", "#avant"], ["Dépasser", "#depasser"], ["Interdit", "#interdit"], ["On me double", "#etre-double"]] },
+  usagers: { titre: "Piétons, vélos, motos, camions", url: "https://jppops.github.io/jour-j/fiches/usagers.html", code: "C3.4",
+    parts: [["Un piéton attend", ""], ["Sas vélo", "#sas"], ["Un camion", "#camion"], ["Une moto", "#moto"], ["Vélo à ma droite", "#velo-droite"]] },
+  voierapide: { titre: "Voie rapide", url: "https://jppops.github.io/jour-j/fiches/voie-rapide.html", code: "C3.5",
+    parts: [["J’accélère", ""], ["Pas de place", "#ceder"], ["Rester à droite", "#circuler"], ["Sortir", "#sortie"], ["Sortie ratée", "#ratee"]] },
+  feux: { titre: "Nuit, pluie, brouillard : les feux", url: "https://jppops.github.io/jour-j/fiches/feux.html", code: "C3.8",
+    parts: [["Feux de route", ""], ["Je croise", "#croiser"], ["Je suis quelqu’un", "#suivre"], ["En ville", "#ville"], ["Pluie", "#pluie"], ["Brouillard", "#brouillard"]] },
+  itineraire: { titre: "Suivre un itinéraire", url: "https://jppops.github.io/jour-j/fiches/itineraire.html", code: "C4.1",
+    parts: [["Les couleurs", ""], ["Lire tôt", "#lire-tot"], ["La 2e à droite", "#compter"], ["Je me trompe", "#erreur"]] },
+  eco: { titre: "Éco-conduite et aides à la conduite", url: "https://jppops.github.io/jour-j/fiches/eco.html", code: "C4.7 · C4.5",
+    parts: [["Anticiper", ""], ["Les vitesses", "#rapports"], ["Limiteur", "#limiteur"], ["Régulateur", "#regulateur"], ["Avant de partir", "#avant"]] },
   placement: { titre: "Bien se placer sur la route", url: "https://jppops.github.io/jour-j/fiches/placement.html", code: "C2.2",
     parts: [["Ma place dans la voie", ""], ["Mon regard", "#regard"], ["Les virages", "#virage"], ["Tourner à gauche", "#gauche"], ["Choisir sa voie", "#voie"], ["La ligne continue", "#ligne"], ["Les lignes au sol", "#lignes"]] }
 };
 window.FICHE_DE = {
   t_vif: "vif", t_chgvoie: "vif",
   angle: "vif", retro: "vif", cligno: "vif", cligno2: "vif",
-  t_tournerg: "vif#gauche", tourner: "vif#gauche",
+  tourner: "vif#gauche",
   t_chaine: "chaine", t_pp: "chaine#patinage", t_demplat: "chaine#patinage", t_lente: "chaine#lente", calage: "chaine#calage", embray: "chaine#patinage",
   t_regime: "chaine#regime", rapport: "chaine#regime", accel: "chaine#regime", t_montee: "vitesses",
   t_freinmoteur: "chaine#freinmoteur", t_rouelibre: "chaine#rouelibre",
@@ -328,5 +342,8 @@ window.FICHE_DE = {
   distance: "distances", t_dist: "distances", lateral: "distances#cycliste", stationne: "distances#stationnes", obstacle: "distances#obstacle",
   placement: "placement", t_placement: "placement", voie: "placement#voie", ligne: "placement#ligne",
   vite: "allure", t_allure: "allure", lent: "allure#trop-lent", limit: "allure#sans-panneau", virage: "allure#virage",
-  panneau: "signalisation", t_formels: "signalisation#formes", indice: "signalisation#ballon", t_informels: "signalisation#ballon", anticip: "signalisation#feu", t_observation: "signalisation"
+  panneau: "signalisation", t_formels: "signalisation#formes", indice: "signalisation#ballon", t_informels: "signalisation#ballon", anticip: "signalisation#feu", t_observation: "signalisation",
+  t_tournerg: "tournerg", t_crois: "croiserdep", t_depass: "croiserdep#depasser", depass: "croiserdep#depasser",
+  t_vuln: "usagers", t_vi: "voierapide", t_vd: "voierapide#sortie", insertion: "voierapide",
+  t_auto: "itineraire", itin: "itineraire", t_eco: "eco", eco: "eco"
 };
