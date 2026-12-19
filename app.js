@@ -874,7 +874,11 @@
     ['manœuvres?', 'manœ.'], ['dépassements?', 'dépass.'], ['circulation', 'circu.'], ['agglomérations?', 'agglo'],
     ['présignalisation', 'présignal.'], [NL + 'signalisation', 'signal.'], ['démarrages?', 'Dém'], ['accélérations?', 'accél.'],
     ['embrayages?', 'Emb'], ['stationnements?', 'station.'], ['informations?', 'info'], ['réglementations?', 'régl.'],
-    ['franchissements?|franchir', 'franch.'], ['visibilité', 'visi.']
+    ['franchissements?|franchir', 'franch.'], ['visibilité', 'visi.'],
+    // symboles (19/12)
+    [NL + 'oublié(e)?s?' + NR, '⚠'], [NL + 'non respecté(e)?s?' + NR, '🛑'], ['(?<=(limitation|ligne) )dépassée', '⚠'],
+    [NL + 'interventions?' + NR, 'Interv'], [NL + 'distances?' + NR, 'Dist.'], [NL + 'regarde?' + NR, '👀'],
+    [NL + '(freinage|freine)' + NR, 'Frein'], [NL + 'placement' + NR, 'Plac.']
   ].map(([r, t]) => [new RegExp(r, 'giu'), t]);
   const abr = (t) => ABR.reduce((x, [r, to]) => x.replace(r, (m) => (/^\p{Lu}/u.test(m) && /^\p{Ll}/u.test(to) ? uc(to) : to)), String(t)).replace(/GIR et (les |un )?GIR/g, 'GIR');
   const abrSv = (t) => uc(abr(String(t).replace(/^((savoir|connaître)\s+(et\s+)?)+/i, '')));
@@ -889,7 +893,8 @@
       const ws = byObj(workedSel()); if (ws.size) out.push('Obj : ' + codes(ws));
       const sitT = (t) => lc(t).replace(/\s*\(([^)]*)\)/g, ' $1');
       const fmt = (r) => { const lab = abr(r.sits.size ? r.e.label.replace(/\s*\([^)]*\)$/, '') : r.e.label), sits = [...r.sits].filter(([t]) => lc(abr(sitT(t))) !== lc(lab));
-        return `${lab}${xN(r.n)}${sits.length ? ' (' + sits.map(([t, n]) => abr(sitT(t)) + xN(n)).join(', ') + ')' : ''}`; };
+        const nb = (n) => (n > 1 ? ' (' + n + ')' : '');
+        return `${lab}${nb(r.n)}${sits.length ? ' : ' + sits.map(([t, n]) => abr(sitT(t)) + nb(n)).join(', ') : ''}`; };
       const list = byError(b.eAll).map(fmt);
       if (list.length) out.push(list.join('. ') + '.');
       const sev = byError(b.elLines).map((r) => fmt(r) + ' (élim. exam)').concat(byError(b.iLines).map(fmt));
