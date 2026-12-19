@@ -426,3 +426,6 @@ details[open]>summary::after{content:"−"}
 }
 .rcinc{flex:1;min-height:44px;margin:-9px 0 -9px -12px;padding:9px 0 9px 12px;border:0;background:transparent;text-align:left;font-weight:700;font-size:14px;color:inherit;cursor:pointer;border-radius:12px}
 .rcinc:active{background:var(--orange-l)}
+.exseg.in2 button{flex:1;font-size:13px;font-weight:700;padding:0 4px;min-height:44px}
+.exseg.in2 button.ec[aria-pressed="true"]{background:#E8826A;border-color:#E8826A;color:#fff}
+.exseg.in2 button.ac[aria-pressed="true"]{background:#5E9E2E;border-color:#5E9E2E;color:#fff}

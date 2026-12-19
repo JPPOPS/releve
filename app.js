@@ -604,7 +604,7 @@
         <span class="total" aria-label="${total} erreurs, ${totalOk} réussites"><span style="color:var(--orange-d)">✗${total}</span>${l.auto ? '' : ` <span style="color:var(--blue-d)">✓${totalOk}</span>`}</span>
         <a class="btn btn-dark" href="#bilan" style="width:auto;min-height:44px;padding:0 16px;font-size:15px">Bilan</a></div>
       ${l.auto ? '' : tabs('lecon')}
-      ${l.auto ? `<div class="modes"><button data-mode="exam" aria-pressed="${l.mode === 'exam'}">📝 Examen blanc</button><button data-mode="inter" aria-pressed="${l.mode === 'inter'}">📊 Bilan intermédiaire</button></div>${l.mode ? `<div class="modeban">${l.mode === 'exam' ? 'Mode examen blanc : relève les erreurs comme d\'habitude, la grille sur 31 points se remplit dans le Bilan.' : 'Mode bilan intermédiaire : relève les erreurs, puis donne le niveau de chaque compétence dans le Bilan.'}</div>` : ''}` : ''}
+      ${l.auto ? `<div class="modes"><button data-mode="exam" aria-pressed="${l.mode === 'exam'}">📝 Examen blanc</button><button data-mode="inter" aria-pressed="${l.mode === 'inter'}">📊 Bilan intermédiaire</button></div>${l.mode ? `<div class="modeban">${l.mode === 'exam' ? 'Mode examen blanc : relève les erreurs comme d\'habitude, la grille sur 31 points se remplit dans le Bilan.' : 'Mode bilan intermédiaire : relève les erreurs, les 6 lignes de Suivi Drive se remplissent dans le Bilan.'}</div>` : ''}` : ''}
       ${micMode() ? `<div class="micbox"><div class="recent">${l.auto ? (() => { const agg = errAgg(); return agg.length ? `<div class="small muted" style="margin-bottom:-2px">${agg.reduce((t, r) => t + r.n, 0)} erreur${agg.reduce((t, r) => t + r.n, 0) > 1 ? 's' : ''} · touche une ligne pour +1 · ✕ retire 1</div>` + agg.map((r) => `<div class="rc err"><button class="rcinc" data-inc="${r.e.id}" aria-label="Encore une : ${esc(r.e.label)}">${esc(r.e.label)}</button><span class="row" style="gap:8px;flex-shrink:0">${objOf(r.e) ? `<i style="background:${COLORS[objOf(r.e).split('-')[0]]}">${cd(objOf(r.e))}</i>` : ''}<b class="rcn">×${r.n}</b><button class="rcx" data-rm="${r.e.id}" aria-label="Retirer une erreur ${esc(r.e.label)}">✕</button></span></div>`).join('') : ''; })() : feedItems().slice(-5).reverse().map((x) => `<div class="rc ${x.kind}"><span>${x.kind === 'ok' ? '✓ ' + esc(ERR_BY[x.id].bien) : esc(ERR_BY[x.id].label)}</span></div>`).join('')}
         ${l.auto ? `<form id="cmtf" class="cmtf"><input id="cmtin" class="input" autocomplete="off" placeholder="✎ Écrire un commentaire…" value="${esc(cmtDraft)}"><button class="btn btn-dark" type="submit">Ajouter</button></form>${(l.comments || []).length ? `<div class="small muted">${l.comments.length} commentaire${l.comments.length > 1 ? 's' : ''} écrit${l.comments.length > 1 ? 's' : ''} · dans le bilan</div>` : ''}` : ''}
         ${(l.pending || []).length ? `<div class="small" style="color:var(--orange-d);font-weight:700">${l.pending.length} remarque${l.pending.length > 1 ? 's' : ''} à trier dans le bilan</div>` : ''}</div></div>` : ''}
@@ -855,6 +855,25 @@
     return { total, elims, ok: total >= 20 && !elims.length, verifMissing: examVal(EXAM[1]) === null };
   }
   const INTER_LV = ['Non vu', 'Abordé', 'En cours', 'Acquis'];
+  // Bilan intermédiaire : les 6 lignes de Suivi Drive, 2 niveaux. Rattachement aux compétences REMC choisi le 19/12/2026 (pas officiel).
+  // Règle validée par Jonathan : 0 ou 1 erreur = Acquis ; 2 erreurs ou plus, ou une éliminatoire = En cours d'acquisition ; ligne pas vue = vide.
+  const IN_EC = 'En cours d\'acquisition', IN_AC = 'Acquis', IN2 = [IN_EC, IN_AC];
+  const INTER = [
+    { k: 'organes', t: 'Connaître les principaux organes et commandes du véhicule et savoir s\'installer', c: 'Organes, installation', o: ['C1-1', 'C1-2'] },
+    { k: 'manip', t: 'Manipuler le véhicule et ses commandes', c: 'Manipuler', o: ['C1-3', 'C1-4', 'C1-5', 'C1-6'] },
+    { k: 'regard', t: 'Regarder autour de soi, avertir et diriger le véhicule', c: 'Regarder, avertir, diriger', o: ['C1-7', 'C1-8'] },
+    { k: 'signal', t: 'Connaître la signalisation, les différentes priorités et savoir les respecter', c: 'Signal., prio', o: ['C2-1', 'C2-5', 'C2-6'] },
+    { k: 'allure', t: 'Adapter allure et placement, anticiper et changer de direction', c: 'Allure, plac., direction', o: ['C2-2', 'C2-3', 'C2-4'] },
+    { k: 'manoeuvres', t: 'Réaliser les manœuvres en sécurité', c: 'Manœ.', o: ['C1-9', 'C2-7'] }
+  ];
+  function interErrs(it) {
+    const l = L(); let n = 0, elim = null;
+    l.log.forEach((x) => { const e = ERR_BY[x.id]; if (!e || x.kind === 'ok' || e.plus) return; const s = savoirFor(e, x.sit); if (!s || !it.o.includes(s[0])) return; n++; if (e.elim) elim = e.label; });
+    return { n, elim };
+  }
+  const interSeen = (it) => touched().concat(workedSel().map((k) => k.split(':')[0])).some((o) => it.o.includes(o));
+  function interSuggest(it) { const { n, elim } = interErrs(it); if (elim || n >= 2) return IN_EC; return n || interSeen(it) ? IN_AC : ''; }
+  const interVal = (it) => { const m = L().inter2; return m && m[it.k] !== undefined ? m[it.k] : interSuggest(it); };
   const workedSel = () => sortKeys(manual(L().wsel2) || []); // rien de pré-coché : c'est le moniteur qui décide
   // regroupe par compétence : 'all' si la grande case est cochée, sinon la liste des sous-cases
   const byObj = (keys) => { const m = new Map(); keys.forEach((k) => { const [o, n] = k.split(':'); if (n === undefined) m.set(o, 'all'); else if (m.get(o) !== 'all') (m.get(o) || m.set(o, []).get(o)).push(+n); }); return m; };
@@ -891,7 +910,7 @@
     const b = buildBilan(), l = b.l, out = [];
     if (l.auto) {
       if (l.mode === 'exam') { const r = examResult(); out.push(`Examen blanc : ${r.total}/31 — ${r.ok ? 'FAVORABLE' : 'DÉFAVORABLE'}${r.elims.length ? ' (éliminatoire : ' + r.elims.join(', ') + ')' : !r.ok ? ' (moins de 20 points)' : ''}`); EXAM.forEach((it) => { const v = examVal(it); out.push(`- ${abr(it.t)} : ${v === null ? '—' : v}${v === 'E' ? '' : '/' + it.max}`); }); out.push(''); }
-      if (l.mode === 'inter') { const lv = l.inter || {}; const any = INTER_LV.slice().reverse().filter((v) => OBJ.some((o) => lv[o.id] === v)); if (any.length) { out.push('Bilan intermédiaire :'); any.forEach((v) => { out.push(v + ' :'); OBJ.filter((o) => lv[o.id] === v).forEach((o) => out.push(compLine(o.id, 'all'))); }); out.push(''); } }
+      if (l.mode === 'inter') { const rows = INTER.filter((it) => interVal(it)); if (rows.length || l.interH) { out.push('Bilan intermédiaire' + (l.interH ? ' (' + l.interH + ' h)' : '') + ' :'); IN2.forEach((v) => { const r = rows.filter((it) => interVal(it) === v); if (r.length) out.push(v + ' : ' + r.map((it) => it.c).join(' / ')); }); out.push(''); } }
       // Format court (19/12) : Suivi Drive affiche déjà les compétences cochées, donc les codes seuls suffisent
       // Obj et Po : code + intitulé abrégé sans petits mots ; une ligne vide entre Obj, erreurs et Po (19/12)
       const court = (t) => uc(abr(t).replace(new RegExp(NL + "(le|la|les|un|une|des|de|du|à|au|aux|en) ", 'giu'), '').replace(/(?<!\p{L})[ld]['’]/giu, '').replace(/\s{2,}/g, ' ').trim());
@@ -963,8 +982,10 @@
         <div class="small muted">Notes proposées d'après les erreurs relevées. Touche pour corriger.${r.verifMissing ? ' <b>Pense à noter les vérifications.</b>' : ''}</div>
         ${EXAM.map((it) => { const v = examVal(it), er = examErrs(it); return `<div class="exrow"><div class="exlab">${esc(it.t)}${!it.manual && er.n ? ` <span class="muted">(${er.n} erreur${er.n > 1 ? 's' : ''})</span>` : ''}</div><div class="exseg">${(it.manual ? [] : ['E']).concat([...Array(it.max + 1).keys()]).map((p) => `<button data-ex="${it.k}|${p}" aria-pressed="${String(v) === String(p)}" class="${p === 'E' ? 'e' : ''}">${p}</button>`).join('')}</div></div>`; }).join('')}
         ${l.exam ? '<button class="btn btn-light" id="exreset" style="min-height:44px;font-size:14px">↺ Revenir aux notes proposées</button>' : ''}</div>`; })() : ''}
-      ${l.auto && l.mode === 'inter' ? (() => { const lv = l.inter || {}, n = Object.keys(lv).length; return `<div class="card stack" style="gap:8px" id="in-box"><h2>Bilan intermédiaire</h2><div class="small muted">Donne le niveau de chaque compétence vue. Celles sans niveau n'apparaissent pas dans le texte.${n ? ' <b>' + n + ' notée' + (n > 1 ? 's' : '') + '.</b>' : ''}</div>
-        ${Object.keys(REF).map((c) => { const k = OBJ.filter((o) => o.comp === c && lv[o.id]).length; return `<details class="cpk" data-cpk="in-${c}" ${k || cpkOpen.has('in-' + c) ? 'open' : ''}><summary><span class="cbadge2" style="background:${COLORS[c]}">${c}</span> ${esc(REF[c].titre)}${k ? ` <b>(${k})</b>` : ''}</summary>${OBJ.filter((o) => o.comp === c).map((o) => { const ne = l.log.filter((x) => ERR_BY[x.id] && x.kind !== 'ok' && (savoirFor(ERR_BY[x.id], x.sit) || [])[0] === o.id).length; return `<div class="inrow"><div class="small"><b>${cd(o.id)}</b> ${esc(o.titre)}${ne ? ` <span style="color:var(--orange-d);font-weight:700">· ${ne} erreur${ne > 1 ? 's' : ''}</span>` : ''}</div><div class="exseg in">${INTER_LV.map((v) => `<button data-in="${o.id}|${v}" aria-pressed="${lv[o.id] === v}">${v}</button>`).join('')}</div></div>`; }).join('')}</details>`; }).join('')}</div>`; })() : ''}
+      ${l.auto && l.mode === 'inter' ? `<div class="card stack" style="gap:8px" id="in-box"><h2>Bilan intermédiaire</h2><div class="small muted">Comme dans Suivi Drive. Niveaux proposés d'après les erreurs : 0 ou 1 erreur = acquis, 2 ou plus (ou une éliminatoire) = en cours. Ligne pas vue = vide. Touche pour corriger.</div>
+        ${INTER.map((it) => { const v = interVal(it), er = interErrs(it); return `<div class="inrow"><div class="small">${esc(it.t)} <span class="muted">(${it.o.map(cd).join(', ')})</span>${er.n ? ` <span style="color:var(--orange-d);font-weight:700">· ${er.n} erreur${er.n > 1 ? 's' : ''}</span>` : ''}${er.elim ? ' <b style="color:#C62828">· éliminatoire</b>' : ''}</div><div class="exseg in2">${IN2.map((x) => `<button data-in2="${it.k}|${x}" aria-pressed="${v === x}" class="${x === IN_AC ? 'ac' : 'ec'}">${x}</button>`).join('')}</div></div>`; }).join('')}
+        <div class="row" style="gap:8px;align-items:center"><label for="inh" class="small" style="font-weight:700">Volume d'heures</label><input id="inh" class="input" type="number" inputmode="numeric" min="0" max="99" value="${esc(l.interH || '')}" style="min-height:44px;width:90px"><span class="small">h</span></div>
+        ${l.inter2 ? '<button class="btn btn-light" id="inreset" style="min-height:44px;font-size:14px">↺ Revenir aux niveaux proposés</button>' : ''}</div>` : ''}
       ${l.auto ? (() => { const ws = workedSel(); return `<div class="card stack" style="gap:8px" id="ws-box"><h2>Compétences travaillées</h2><div class="small muted">Coche ce que tu as travaillé aujourd'hui : la grande case pour toute la compétence, ou ouvre-la et coche seulement le détail.</div>
         ${(S.lastNext || []).length && !ws.length ? `<button class="btn btn-light" id="wsprev" style="min-height:44px;font-size:14px">Reprendre ce qui était prévu à la dernière leçon (${byObj(sortKeys(S.lastNext)).size})</button>` : ''}
         ${compPicker('ws', ws)}
@@ -1022,7 +1043,9 @@
     const nr = $app.querySelector('#nsreset'); if (nr) nr.addEventListener('click', () => { l.nsel2 = null; save(); keepScroll = true; vBilan(); });
     $app.querySelectorAll('[data-ex]').forEach((x) => x.addEventListener('click', () => { const [k, p] = x.dataset.ex.split('|'); l.exam = l.exam || {}; l.exam[k] = p === 'E' ? 'E' : +p; save(); keepScroll = true; vBilan(); }));
     const xr = $app.querySelector('#exreset'); if (xr) xr.addEventListener('click', () => { l.exam = null; save(); keepScroll = true; vBilan(); });
-    $app.querySelectorAll('[data-in]').forEach((x) => x.addEventListener('click', () => { const [o, v] = x.dataset.in.split('|'); l.inter = l.inter || {}; if (l.inter[o] === v) delete l.inter[o]; else l.inter[o] = v; save(); keepScroll = true; vBilan(); }));
+    $app.querySelectorAll('[data-in2]').forEach((x) => x.addEventListener('click', () => { const [k, v] = x.dataset.in2.split('|'); const it = INTER.find((y) => y.k === k); l.inter2 = l.inter2 || {}; l.inter2[k] = interVal(it) === v ? '' : v; save(); keepScroll = true; vBilan(); }));
+    const ir = $app.querySelector('#inreset'); if (ir) ir.addEventListener('click', () => { l.inter2 = null; save(); keepScroll = true; vBilan(); });
+    const ih = $app.querySelector('#inh'); if (ih) ih.addEventListener('change', () => { const n = parseInt(ih.value, 10); l.interH = n > 0 ? n : null; save(); keepScroll = true; vBilan(); });
     const wr = $app.querySelector('#wsreset'); if (wr) wr.addEventListener('click', () => { l.wsel2 = []; save(); keepScroll = true; vBilan(); });
     const wp = $app.querySelector('#wsprev'); if (wp) wp.addEventListener('click', () => { l.wsel2 = sortKeys(S.lastNext || []); save(); keepScroll = true; vBilan(); });
     const rc = $app.querySelector('#recap'), fit = () => { rc.style.height = 'auto'; rc.style.height = rc.scrollHeight + 4 + 'px'; };
