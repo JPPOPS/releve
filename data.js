@@ -303,6 +303,8 @@ window.FICHES = {
     parts: [["2 secondes devant", ""], ["Trop près ?", "#trop-pres"], ["À l’arrêt", "#arret"], ["Sous la pluie", "#pluie"], ["Doubler un cycliste", "#cycliste"], ["Voitures garées", "#stationnes"], ["Un obstacle", "#obstacle"]] },
   allure: { titre: "Adapter l’allure", url: "https://jppops.github.io/jour-j/fiches/allure.html", code: "C2.3",
     parts: [["Entrer en ville", ""], ["Sans panneau", "#sans-panneau"], ["Les virages", "#virage"], ["Je ne vois pas loin", "#visibilite"], ["École, piétons", "#ecole"], ["Trop lent ?", "#trop-lent"], ["Pluie et brouillard", "#pluie"]] },
+  signalisation: { titre: "Panneaux et indices", url: "https://jppops.github.io/jour-j/fiches/signalisation.html", code: "C2.1",
+    parts: [["Un panneau annonce", ""], ["Les formes", "#formes"], ["Un ballon", "#ballon"], ["Un bus", "#bus"], ["Voiture garée", "#garee"], ["Le feu", "#feu"]] },
   placement: { titre: "Bien se placer sur la route", url: "https://jppops.github.io/jour-j/fiches/placement.html", code: "C2.2",
     parts: [["Ma place dans la voie", ""], ["Mon regard", "#regard"], ["Les virages", "#virage"], ["Tourner à gauche", "#gauche"], ["Choisir sa voie", "#voie"], ["La ligne continue", "#ligne"], ["Les lignes au sol", "#lignes"]] }
 };
@@ -325,5 +327,6 @@ window.FICHE_DE = {
   mar: "marchearriere", t_mald: "marchearriere", t_mac: "marchearriere#courbe", t_dt: "marchearriere#demi-tour",
   distance: "distances", t_dist: "distances", lateral: "distances#cycliste", stationne: "distances#stationnes", obstacle: "distances#obstacle",
   placement: "placement", t_placement: "placement", voie: "placement#voie", ligne: "placement#ligne",
-  vite: "allure", t_allure: "allure", lent: "allure#trop-lent", limit: "allure#sans-panneau", virage: "allure#virage"
+  vite: "allure", t_allure: "allure", lent: "allure#trop-lent", limit: "allure#sans-panneau", virage: "allure#virage",
+  panneau: "signalisation", t_formels: "signalisation#formes", indice: "signalisation#ballon", t_informels: "signalisation#ballon", anticip: "signalisation#feu", t_observation: "signalisation"
 };
