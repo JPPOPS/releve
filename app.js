@@ -876,6 +876,8 @@
     ['embrayages?', 'Emb'], ['stationnements?', 'station.'], ['informations?', 'info'], ['réglementations?', 'régl.'],
     ['franchissements?|franchir', 'franch.'], ['visibilité', 'visi.'],
     ['rétro(viseur)?s? intérieurs?', 'RI'],
+    ['rétro(viseur)?s? (extérieurs?|droits?|gauches?)', 'RE'],
+    ['(?<=RI et )extérieurs?', 'RE'],
     // symboles (19/12)
     [NL + 'oublié(e)?s?' + NR, '⚠'], [NL + 'non respecté(e)?s?' + NR, '🛑'], ['(?<=(limitation|ligne) )dépassée', '⚠'],
     [NL + 'interventions?' + NR, 'Interv'], [NL + 'distances?' + NR, 'Dist.'], [NL + 'regard(e|er)?' + NR, '👀'],
