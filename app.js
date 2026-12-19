@@ -889,8 +889,10 @@
       if (l.mode === 'exam') { const r = examResult(); out.push(`Examen blanc : ${r.total}/31 — ${r.ok ? 'FAVORABLE' : 'DÉFAVORABLE'}${r.elims.length ? ' (éliminatoire : ' + r.elims.join(', ') + ')' : !r.ok ? ' (moins de 20 points)' : ''}`); EXAM.forEach((it) => { const v = examVal(it); out.push(`- ${abr(it.t)} : ${v === null ? '—' : v}${v === 'E' ? '' : '/' + it.max}`); }); out.push(''); }
       if (l.mode === 'inter') { const lv = l.inter || {}; const any = INTER_LV.slice().reverse().filter((v) => OBJ.some((o) => lv[o.id] === v)); if (any.length) { out.push('Bilan intermédiaire :'); any.forEach((v) => { out.push(v + ' :'); OBJ.filter((o) => lv[o.id] === v).forEach((o) => out.push(compLine(o.id, 'all'))); }); out.push(''); } }
       // Format court (19/12) : Suivi Drive affiche déjà les compétences cochées, donc les codes seuls suffisent
-      const codes = (m) => [...m.keys()].map(cd).join(', ');
-      const ws = byObj(workedSel()); if (ws.size) out.push('Obj : ' + codes(ws));
+      // Obj et Po : code + intitulé abrégé sans petits mots ; une ligne vide entre Obj, erreurs et Po (19/12)
+      const court = (t) => uc(abr(t).replace(new RegExp(NL + "(le|la|les|un|une|des|de|du|à|au|aux|en) ", 'giu'), '').replace(/(?<!\p{L})[ld]['’]/giu, '').replace(/\s{2,}/g, ' ').trim());
+      const items = (m) => [...m.entries()].map(([o, ns2]) => cd(o) + ' ' + (ns2 === 'all' ? court(abrSv(OBJ_BY[o].titre)) : ns2.map((n) => court(abrSv(OBJ_BY[o].savoirs[n - 1]))).join(' ; ')));
+      const ws = byObj(workedSel()); if (ws.size) out.push('Obj : ' + items(ws).join(' / '), '');
       const sitT = (t) => lc(t).replace(/\s*\(([^)]*)\)/g, ' $1');
       const fmt = (r) => { const lab = abr(r.sits.size ? r.e.label.replace(/\s*\([^)]*\)$/, '') : r.e.label), sits = [...r.sits].filter(([t]) => lc(abr(sitT(t))) !== lc(lab));
         const nb = (n) => (n > 1 ? ' (' + n + ')' : '');
@@ -902,12 +904,10 @@
       (l.comments || []).forEach((c) => out.push(c));
       if ((l.notes || []).length) out.push('Notes : ' + l.notes.join(' ; '));
       const ns = byObj(nextSel(b)), note = (l.plNote || '').trim();
-      // Po : codes + intitulés abrégés sans petits mots (demande du 19/12), note abrégée aussi
-      const court = (t) => uc(abr(t).replace(new RegExp(NL + "(le|la|les|un|une|des|de|du|à|au|aux|en) ", 'giu'), '').replace(/(?<!\p{L})[ld]['’]/giu, '').replace(/\s{2,}/g, ' ').trim());
-      const poItems = [...ns.entries()].map(([o, ns2]) => cd(o) + ' ' + (ns2 === 'all' ? court(abrSv(OBJ_BY[o].titre)) : ns2.map((n) => court(abrSv(OBJ_BY[o].savoirs[n - 1]))).join(' ; ')));
+      const poItems = items(ns);
       if (note) poItems.push(court(note));
-      if (poItems.length) out.push('Po : ' + poItems.join(' / '));
-      return out.join('\n').trim() || 'Aucune erreur relevée.';
+      if (poItems.length) out.push('', 'Po : ' + poItems.join(' / '));
+      return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() || 'Aucune erreur relevée.';
     }
     b.worked.forEach((t) => out.push(abr(`${l.themes[t.id].kind} ${themeText(t, l.themes[t.id])}`)));
     if (l.auto && b.check.length) { if (out.length) out.push(''); out.push('Compétences :', ...b.check.map(([o, set]) => `${cd(o)} ${abrSv(OBJ_BY[o].titre)} : ${[...set][0]}`)); }
