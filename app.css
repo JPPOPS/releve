@@ -429,3 +429,5 @@ details[open]>summary::after{content:"−"}
 .exseg.in2 button{flex:1;font-size:13px;font-weight:700;padding:0 4px;min-height:44px}
 .exseg.in2 button.ec[aria-pressed="true"]{background:#E8826A;border-color:#E8826A;color:#fff}
 .exseg.in2 button.ac[aria-pressed="true"]{background:#5E9E2E;border-color:#5E9E2E;color:#fff}
+.ingrp{margin-top:6px;padding:6px 10px;border-radius:8px;background:var(--btn);color:#fff;font-weight:700;font-size:13px;text-align:center}
+.modes button:nth-child(3){grid-column:1/-1}
