@@ -301,6 +301,8 @@ window.FICHES = {
     parts: [["En ligne droite", ""], ["En tournant", "#courbe"], ["Regarder partout", "#controles"], ["Au pas", "#allure"], ["Le demi-tour", "#demi-tour"]] },
   distances: { titre: "Les distances de sécurité", url: "https://jppops.github.io/jour-j/fiches/distances.html", code: "C3.1",
     parts: [["2 secondes devant", ""], ["Trop près ?", "#trop-pres"], ["À l’arrêt", "#arret"], ["Sous la pluie", "#pluie"], ["Doubler un cycliste", "#cycliste"], ["Voitures garées", "#stationnes"], ["Un obstacle", "#obstacle"]] },
+  allure: { titre: "Adapter l’allure", url: "https://jppops.github.io/jour-j/fiches/allure.html", code: "C2.3",
+    parts: [["Entrer en ville", ""], ["Sans panneau", "#sans-panneau"], ["Les virages", "#virage"], ["Je ne vois pas loin", "#visibilite"], ["École, piétons", "#ecole"], ["Trop lent ?", "#trop-lent"], ["Pluie et brouillard", "#pluie"]] },
   placement: { titre: "Bien se placer sur la route", url: "https://jppops.github.io/jour-j/fiches/placement.html", code: "C2.2",
     parts: [["Ma place dans la voie", ""], ["Mon regard", "#regard"], ["Les virages", "#virage"], ["Tourner à gauche", "#gauche"], ["Choisir sa voie", "#voie"], ["La ligne continue", "#ligne"], ["Les lignes au sol", "#lignes"]] }
 };
@@ -322,5 +324,6 @@ window.FICHE_DE = {
   creneau: "manoeuvres", t_creneau: "manoeuvres", epi: "manoeuvres#epi", t_epi: "manoeuvres#epi", bataille: "manoeuvres#bataille", t_bataille: "manoeuvres#bataille",
   mar: "marchearriere", t_mald: "marchearriere", t_mac: "marchearriere#courbe", t_dt: "marchearriere#demi-tour",
   distance: "distances", t_dist: "distances", lateral: "distances#cycliste", stationne: "distances#stationnes", obstacle: "distances#obstacle",
-  placement: "placement", t_placement: "placement", voie: "placement#voie", ligne: "placement#ligne"
+  placement: "placement", t_placement: "placement", voie: "placement#voie", ligne: "placement#ligne",
+  vite: "allure", t_allure: "allure", lent: "allure#trop-lent", limit: "allure#sans-panneau", virage: "allure#virage"
 };
