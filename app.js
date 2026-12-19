@@ -902,7 +902,11 @@
       (l.comments || []).forEach((c) => out.push(c));
       if ((l.notes || []).length) out.push('Notes : ' + l.notes.join(' ; '));
       const ns = byObj(nextSel(b)), note = (l.plNote || '').trim();
-      if (ns.size || note) out.push('Po : ' + [ns.size ? codes(ns) : '', note].filter(Boolean).join(', '));
+      // Po : codes + intitulés abrégés sans petits mots (demande du 19/12), note abrégée aussi
+      const court = (t) => uc(abr(t).replace(new RegExp(NL + "(le|la|les|un|une|des|de|du|à|au|aux|en) ", 'giu'), '').replace(/(?<!\p{L})[ld]['’]/giu, '').replace(/\s{2,}/g, ' ').trim());
+      const poItems = [...ns.entries()].map(([o, ns2]) => cd(o) + ' ' + (ns2 === 'all' ? court(abrSv(OBJ_BY[o].titre)) : ns2.map((n) => court(abrSv(OBJ_BY[o].savoirs[n - 1]))).join(' ; ')));
+      if (note) poItems.push(court(note));
+      if (poItems.length) out.push('Po : ' + poItems.join(' / '));
       return out.join('\n').trim() || 'Aucune erreur relevée.';
     }
     b.worked.forEach((t) => out.push(abr(`${l.themes[t.id].kind} ${themeText(t, l.themes[t.id])}`)));
