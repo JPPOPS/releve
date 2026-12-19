@@ -867,25 +867,25 @@
     { k: 'manoeuvres', t: 'Réaliser les manœuvres en sécurité', c: 'Manœ.', o: ['C1-9', 'C2-7'] }
   ];
   // Bilan final : les lignes de Suivi Drive, regroupées par thème. Rattachement par erreur (e) et par compétence (o) choisi le 19/12/2026 (pas officiel).
-  // tj : ligne toujours évaluée (vue à chaque leçon).
+  // tj : ligne toujours évaluée (vue à chaque leçon). Une erreur peut compter sur plusieurs lignes (« tout est lié », Jonathan 19/12).
   const FINAL = [
-    { g: 'Automatiser la manipulation des commandes', k: 'f_traj', t: 'Manipuler les commandes et maintenir la trajectoire', c: 'Commandes, traj.', e: ['volant'], o: ['C1-3', 'C1-7'] },
+    { g: 'Automatiser la manipulation des commandes', k: 'f_traj', t: 'Manipuler les commandes et maintenir la trajectoire', c: 'Commandes, traj.', e: ['volant', 'inst'], o: ['C1-3', 'C1-7'] },
     { k: 'f_pedales', t: 'Doser les pédales, démarrer et s\'arrêter', c: 'Pédales, Dém, arrêt', e: ['calage', 'embray', 'cote', 'arret', 'accel', 'frein'], o: ['C1-4', 'C1-5'] },
     { k: 'f_bv', t: 'Utiliser la boîte de vitesses', c: 'BV', e: ['rapport', 'levier'], o: ['C1-6'] },
     { g: 'Regarder vers l\'avant, autour de soi et derrière', k: 'f_loin', t: 'Regarder loin devant et contrôler les intersections', c: 'Regard loin, intersec.', e: ['regard', 'inter', 'stop', 'prio', 'cedez', 'priotourne'], o: ['C2-5'] },
     { k: 'f_retro', t: 'Utiliser les rétroviseurs et contrôler dans les angles morts', c: 'Rétro, AM', e: ['angle', 'retro', 'cligno', 'cligno2'], o: ['C1-8'] },
-    { g: 'Rechercher et prendre en compte la signalisation', k: 'f_signal', t: 'Panneaux, marquages au sol, feux', c: 'Panneaux, marquages, feux', e: ['panneau', 'feu', 'ligne'], o: ['C2-1'] },
+    { g: 'Rechercher et prendre en compte la signalisation', k: 'f_signal', t: 'Panneaux, marquages au sol, feux', c: 'Panneaux, marquages, feux', e: ['panneau', 'feu', 'ligne', 'stop', 'prio', 'cedez', 'priotourne', 'limit'], o: ['C2-1'] },
     { g: 'Anticiper les situations de conduite', k: 'f_indices', t: 'Percevoir les indices utiles', c: 'Indices', e: ['indice'], o: ['C2-1'] },
-    { k: 'f_decider', t: 'Prévoir l\'évolution des situations, décider, agir', c: 'Prévoir, décider, agir', e: ['anticip', 'iv_volant', 'iv_pedales', 'iv_verbale'], o: [], tj: true },
+    { k: 'f_decider', t: 'Prévoir l\'évolution des situations, décider, agir', c: 'Prévoir, décider, agir', e: ['anticip', 'iv_volant', 'iv_pedales', 'iv_verbale', 'stop', 'prio', 'cedez', 'priotourne'], o: [], tj: true },
     { g: 'Se placer sur la chaussée', k: 'f_place', t: 'En ligne droite, en tournant à droite et à gauche', c: 'Plac. ligne droite, TàD, TàG', e: ['placement', 'tourner', 'virage'], o: ['C2-2', 'C2-4'] },
     { k: 'f_gir', t: 'Sur un carrefour à sens giratoire', c: 'GIR', e: ['giratoire'], o: ['C2-6'] },
-    { k: 'f_voies', t: 'Sur des voies affectées à des sens de circulation', c: 'Voies affectées', e: ['voie'], o: [] },
+    { k: 'f_voies', t: 'Sur des voies affectées à des sens de circulation', c: 'Voies affectées', e: ['voie', 'depass'], o: [] },
     { k: 'f_crois', t: 'Lors des croisements', c: 'Croisements', e: ['depass'], o: ['C3-2'] },
-    { g: 'Adapter l\'allure en fonction des situations', k: 'f_agglo', t: 'En agglomération (circulation fluide et dense)', c: 'Allure agglo', e: ['vite', 'lent', 'limit'], o: ['C2-3', 'C3-6'] },
+    { g: 'Adapter l\'allure en fonction des situations', k: 'f_agglo', t: 'En agglomération (circulation fluide et dense)', c: 'Allure agglo', e: ['vite', 'lent', 'limit', 'virage'], o: ['C2-3', 'C3-6'] },
     { k: 'f_vr', t: 'Sur voies rapides (entrée, circulation, sortie)', c: 'Allure VR', e: ['insertion'], o: ['C3-5'] },
     { g: 'Manœuvrer et stationner', k: 'f_manoeuvre', t: 'Manœuvrer (créneau, épi, bataille…)', c: 'Manœ.', e: ['creneau', 'epi', 'bataille', 'mar'], o: ['C1-9', 'C2-7'] },
     { g: 'Évaluer et maintenir les distances de sécurité', k: 'f_ds', t: 'Vers l\'avant, latéralement, à l\'arrêt', c: 'DS', e: ['distance', 'lateral', 'stationne', 'obstacle'], o: ['C3-1'] },
-    { g: 'Se comporter avec les autres catégories d\'usagers', k: 'f_courtois', t: 'Faire preuve de courtoisie au volant et de tolérance', c: 'Courtoisie', e: [], o: ['C3-4'] },
+    { g: 'Se comporter avec les autres catégories d\'usagers', k: 'f_courtois', t: 'Faire preuve de courtoisie au volant et de tolérance', c: 'Courtoisie', e: ['cligno', 'cligno2'], o: ['C3-4'] },
     { g: 'Suivre un itinéraire', k: 'f_itin', t: 'En autonomie', c: 'Itinéraire autonome', e: ['itin'], o: ['C4-1'] }
   ];
   const BIL = { inter: { titre: 'Bilan intermédiaire', rows: INTER }, final: { titre: 'Bilan final', rows: FINAL } };
