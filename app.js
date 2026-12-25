@@ -946,7 +946,7 @@
   function textPro() {
     const b = buildBilan(), l = b.l, out = [];
     if (l.auto) {
-      if (l.mode === 'exam') { const r = examResult(); out.push(`Examen blanc : ${r.total}/31 — ${r.ok ? 'FAVORABLE' : 'DÉFAVORABLE'}${r.elims.length ? ' (éliminatoire : ' + r.elims.join(', ') + ')' : !r.ok ? ' (moins de 20 points)' : ''}`); EXAM.forEach((it) => { const v = examVal(it); out.push(`- ${abr(it.t)} : ${v === null ? '—' : v}${v === 'E' ? '' : '/' + it.max}`); }); out.push(''); }
+      // Examen blanc : rien dans le texte copié, Suivi Drive a déjà la grille et les notes (25/12)
       if (BIL[l.mode]) { const rows = BL().rows.filter((it) => interVal(it)); if (rows.length || l.interH != null) { out.push(BL().titre + ' :'); IN2.forEach((v) => { const r = rows.filter((it) => interVal(it) === v); if (r.length) out.push(v + ' : ' + r.map((it) => it.c).join(' / ')); }); const hp = hoursProp(), hv = hoursVal(); out.push(`Volume ${hv} h${hv !== hp.h ? ' (proposé ' + hp.h + ' h)' : ''} : ${hp.why}`); out.push(''); } }
       // Format court (19/12) : Suivi Drive affiche déjà les compétences cochées, donc les codes seuls suffisent
       // Obj et Po : code + intitulé abrégé sans petits mots ; une ligne vide entre Obj, erreurs et Po (19/12)
