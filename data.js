@@ -282,7 +282,7 @@ window.FICHES = {
   chaine: { titre: "Du moteur aux roues", url: "https://jppops.github.io/jour-j/fiches/chaine.html", code: "C1.4 · C1.5 · C1.6",
     parts: [["Les 4 pièces", ""], ["Point de patinage", "#patinage"], ["Le ralenti moteur", "#ralenti"], ["L’allure lente", "#lente"], ["Régime moteur", "#regime"], ["Sous-régime et sur-régime", "#sousregime"], ["Frein moteur", "#freinmoteur"], ["Ralentir et descendre une vitesse", "#retrograder"], ["S'arrêter", "#arret"], ["Roue libre", "#rouelibre"], ["Je cale", "#calage"], ["Les pieds sur les pédales", "#pieds"], ["La grille de la boîte", "#boite"]] },
   volant: { titre: "Le volant", url: "https://jppops.github.io/jour-j/fiches/volant.html", code: "C1.3 · C1.7",
-    parts: [["Tournant : chevauchement", "#tournant"], ["Virage : tiré-glissé", "#virage"]] },
+    parts: [["Les 3 techniques", ""], ["Courbe", "#courbe"], ["Virage", "#virage"], ["Tournant", "#tournant"]] },
   vitesses: { titre: "Monter les vitesses", url: "https://jppops.github.io/jour-j/fiches/vitesses.html", code: "C1.6",
     parts: [["Les 4 gestes", ""], ["Je passe la 2e", "#passe2"], ["Je relâche doucement", "#embraye2"], ["Quand changer (Clio 5)", "#plages"], ["La main sur le levier", "#main"], ["Les erreurs", "#erreurs"]] },
   retro: { titre: "Descendre les vitesses", url: "https://jppops.github.io/jour-j/fiches/retro.html", code: "C1.5 · C1.6",
