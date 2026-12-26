@@ -1,13 +1,19 @@
 {
   "name": "Relevé de leçon",
   "short_name": "Relevé",
-  "description": "Compteur d'erreurs pendant la leçon de conduite.",
+  "description": "Relevé d'erreurs et suivi des élèves pendant la leçon de conduite.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#F4F1EA",
-  "theme_color": "#F4F1EA",
+  "orientation": "portrait",
+  "categories": ["productivity", "education"],
+  "shortcuts": [
+    { "name": "Leçon en cours", "url": "./#lecon", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Élèves", "url": "./#eleves", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ],
+  "background_color": "#ECEEEC",
+  "theme_color": "#ECEEEC",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
